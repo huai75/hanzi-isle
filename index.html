@@ -35,6 +35,29 @@
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent); cursor: pointer; transition: transform .15s; }
   .theme-dot:hover { transform: scale(1.18); }
   .theme-dot.active { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+  /* ---- sentence reading ---- */
+  .sr-tiers { display: flex; gap: 8px; justify-content: center; margin: 12px 0 6px; }
+  .sr-tier { font-size: 14px; padding: 6px 18px; border-radius: 999px; border: none; cursor: pointer;
+    background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--ink-soft); font-weight: 600; transition: all .2s; }
+  .sr-tier.active { background: var(--accent); color: #fff; }
+  .sr-bar { text-align: center; font-size: 13px; color: var(--ink-soft); margin: 6px 0 12px; }
+  .sr-card { position: relative; background: var(--card); border-radius: 16px; box-shadow: 0 2px 12px var(--shadow);
+    padding: 20px 18px; margin: 0 auto 12px; max-width: 640px; cursor: pointer; min-height: 112px; }
+  .sr-card .sr-back { display: none; }
+  .sr-card.flipped .sr-front { display: none; }
+  .sr-card.flipped .sr-back { display: block; }
+  .sr-zh { font-size: 26px; line-height: 2; display: flex; flex-wrap: wrap; gap: 0 1px; justify-content: center; }
+  .sr-word { border: none; background: transparent; font-size: inherit; font-family: inherit; color: var(--ink); cursor: pointer; padding: 0 1px; border-radius: 6px; }
+  .sr-word:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .sr-punct { color: var(--ink-soft); }
+  .sr-py { text-align: center; font-size: 17px; color: var(--accent); margin: 8px 0 4px; }
+  .sr-en { text-align: center; font-size: 15px; color: var(--ink-soft); line-height: 1.7; }
+  .sr-speak { position: absolute; top: 10px; right: 12px; border: none; background: transparent; font-size: 17px; cursor: pointer; opacity: .7; }
+  .sr-speak:hover { opacity: 1; }
+  .sr-lookup { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; max-width: 92vw;
+    background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-size: 15px; line-height: 1.7;
+    box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 99; white-space: pre-line; display: none; text-align: center; }
+  .sr-lookup.show { display: block; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: "Segoe UI", system-ui, sans-serif;
@@ -212,6 +235,7 @@
     <button class="tab" data-mode="pinyin" data-i18n="tabPinyin">拼音</button>
     <button class="tab" data-mode="placement" data-i18n="tabPlacement">测试</button>
     <button class="tab" data-mode="review" data-i18n="tabReview">复习</button>
+    <button class="tab" data-mode="sentread" data-i18n="tabSentRead">句子</button>
     <button class="tab" data-mode="sentence" data-i18n="tabSentence">造句</button>
     <button class="tab" data-mode="stats" data-i18n="tabStats">统计</button>
     <button class="tab" data-mode="idiom" data-i18n="tabIdiom">成语</button>
@@ -363,6 +387,22 @@
       </div>
     </div>
   </div>
+  <!-- sentence reading (progressive: short -> mid -> long) -->
+  <div class="panel" id="panel-sentread">
+    <div class="place-box">
+      <div class="place-title" data-i18n="srTitle">句子精读</div>
+      <div class="sr-tiers" id="srTiers">
+        <button class="sr-tier active" data-tier="short" data-i18n="srShort">短句</button>
+        <button class="sr-tier" data-tier="mid" data-i18n="srMid">中句</button>
+        <button class="sr-tier" data-tier="long" data-i18n="srLong">长句</button>
+      </div>
+      <div class="sr-bar" id="srBar"></div>
+      <div id="srList"></div>
+      <div class="place-btns" style="justify-content:center;">
+        <button id="srShuffle" data-i18n="srShuffle">换一批</button>
+      </div>
+    </div>
+  </div>
   <!-- sentence building -->
   <div class="panel" id="panel-sentence">
     <div class="place-box">
@@ -465,7 +505,7 @@
   const $ = id => document.getElementById(id);
   const el = {
     levelSelect: $('levelSelect'), tabs: document.querySelectorAll('.tab'), langBtn: $('langBtn'),
-    progress: $('progress'), panels: { study: $('panel-study'), write: $('panel-write'), quiz: $('panel-quiz'), tone: $('panel-tone'), pinyin: $('panel-pinyin'), placement: $('panel-placement'), review: $('panel-review'), sentence: $('panel-sentence'), stats: $('panel-stats'), idiom: $('panel-idiom') },
+    progress: $('progress'), panels: { study: $('panel-study'), write: $('panel-write'), quiz: $('panel-quiz'), tone: $('panel-tone'), pinyin: $('panel-pinyin'), placement: $('panel-placement'), review: $('panel-review'), sentread: $('panel-sentread'), sentence: $('panel-sentence'), stats: $('panel-stats'), idiom: $('panel-idiom') },
     card: $('card'), hanzi: $('hanzi'), pinyin: $('pinyin'), en: $('en'), meta: $('meta'),
     prev: $('prevBtn'), next: $('nextBtn'), flip: $('flipBtn'), speak: $('speakBtn'),
     writeWord: $('writeWord'), writePinyin: $('writePinyin'), writeSpeak: $('writeSpeak'), writeNote: $('writeNote'),
@@ -473,7 +513,7 @@
     quizPrompt: $('quizPrompt'), quizQuestion: $('quizQuestion'), quizOptions: $('quizOptions'),
     quizFeedback: $('quizFeedback'), quizScore: $('quizScore'), quizNext: $('quizNext'), quizAgain: $('quizAgain'),
     placeIntro: $('placeIntro'), placeTest: $('placeTest'), placeResult: $('placeResult'),
-    studyControls: $('studyControls'), themeRow: $('themeRow')
+    studyControls: $('studyControls'), themeRow: $('themeRow'), srTiers: $('srTiers'), srList: $('srList'), srBar: $('srBar'), srShuffle: $('srShuffle')
   };
 
   // ---- init level select ----
@@ -1523,6 +1563,7 @@
     if (m === 'pinyin') renderPinyinChart();
     if (m === 'placement') placeShowPhase();
     if (m === 'review') reviewInit();
+    if (m === 'sentread') renderSentRead();
     if (m === 'sentence') sentPick();
     if (m === 'stats') renderStats();
     if (m === 'idiom') idiomPick();
@@ -1530,6 +1571,114 @@
   }
   el.tabs.forEach(t => t.addEventListener('click', () => switchMode(t.dataset.mode)));
 
+  // ---- sentence reading (progressive: short -> mid -> long) ----
+  const SR_WORDMAP = (() => {
+    const m = {};
+    for (let i = 1; i <= 6; i++) (window['HSK' + i] || []).forEach(w => { if (w && w.h && !m[w.h]) m[w.h] = { py: w.py, en: w.en, lv: i }; });
+    return m;
+  })();
+  const SR_PAGE = 15;
+  let srTier = 'short';
+  // longest-match tokenize a sentence into word/punct tokens using the HSK lexicon
+  function zhTokens(zh) {
+    const out = [];
+    const segs = zh.match(/[\u4e00-\u9fff]+|[^\u4e00-\u9fff]+/g) || [];
+    for (const seg of segs) {
+      if (!/[\u4e00-\u9fff]/.test(seg)) { out.push({ t: seg, w: null }); continue; }
+      let i = 0;
+      while (i < seg.length) {
+        let best = null, bestLen = 0;
+        for (let L = Math.min(4, seg.length - i); L >= 1; L--) {
+          const cand = seg.substr(i, L);
+          if (SR_WORDMAP[cand]) { best = cand; bestLen = L; break; }
+        }
+        if (best) { out.push({ t: best, w: best }); i += bestLen; }
+        else { out.push({ t: seg[i], w: seg[i] }); i += 1; }
+      }
+    }
+    return out;
+  }
+  function srPickSentences(level, tier) {
+    const pool = (window.SENTENCES[level] || []).filter(s => s && s.zh);
+    const min = tier === 'short' ? 1 : tier === 'mid' ? 9 : 15;
+    const max = tier === 'short' ? 8 : tier === 'mid' ? 14 : 999;
+    const list = pool.filter(s => { const n = s.zh.length; return n >= min && n <= max; });
+    const shuffled = list.slice().sort(() => Math.random() - 0.5).slice(0, SR_PAGE);
+    return { all: list.length, items: shuffled };
+  }
+  function srLookup(w, anchor) {
+    const info = SR_WORDMAP[w];
+    let bar = document.getElementById('srLookup');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'srLookup';
+      bar.className = 'sr-lookup';
+      document.body.appendChild(bar);
+      bar.addEventListener('click', () => bar.classList.remove('show'));
+    }
+    bar.textContent = info
+      ? w + '  ' + info.py + '\n' + info.en
+      : w + '  (' + (lang === 'zh' ? '\u672A\u6536\u5F55' : 'not in HSK lists') + ')';
+    bar.classList.add('show');
+  }
+  function renderSentRead() {
+    const res = srPickSentences(curLevel, srTier);
+    el.srBar.textContent = 'HSK ' + curLevel + ' \u00B7 ' + res.all + ' ' + (lang === 'zh' ? '\u53E5' : 'sentences')
+      + ' \u00B7 ' + res.items.length + ' ' + (lang === 'zh' ? '\u53E5\u968F\u673A' : 'shuffled');
+    el.srList.innerHTML = '';
+    if (!res.items.length) {
+      el.srList.innerHTML = '<div style="text-align:center;color:var(--ink-soft);padding:30px;">' + (I18N[lang].srNone || '') + '</div>';
+      return;
+    }
+    res.items.forEach(s => {
+      const card = document.createElement('div');
+      card.className = 'sr-card';
+      const front = document.createElement('div');
+      front.className = 'sr-front';
+      const zhRow = document.createElement('div');
+      zhRow.className = 'sr-zh';
+      zhTokens(s.zh).forEach(tok => {
+        if (tok.w) {
+          const wb = document.createElement('button');
+          wb.className = 'sr-word';
+          wb.textContent = tok.t;
+          wb.addEventListener('click', ev => { ev.stopPropagation(); srLookup(tok.w, wb); });
+          zhRow.appendChild(wb);
+        } else {
+          const sp = document.createElement('span');
+          sp.className = 'sr-punct';
+          sp.textContent = tok.t;
+          zhRow.appendChild(sp);
+        }
+      });
+      front.appendChild(zhRow);
+      const back = document.createElement('div');
+      back.className = 'sr-back';
+      const py = document.createElement('div');
+      py.className = 'sr-py';
+      py.textContent = s.py || '';
+      const en = document.createElement('div');
+      en.className = 'sr-en';
+      en.textContent = s.en || '';
+      back.appendChild(py); back.appendChild(en);
+      card.appendChild(front); card.appendChild(back);
+      const spk = document.createElement('button');
+      spk.className = 'sr-speak'; spk.textContent = '\uD83D\uDD0A';
+      spk.title = '\u6717\u8BFB';
+      spk.addEventListener('click', ev => { ev.stopPropagation(); speak(s.zh); });
+      card.appendChild(spk);
+      card.addEventListener('click', () => card.classList.toggle('flipped'));
+      el.srList.appendChild(card);
+    });
+  }
+  el.srTiers.addEventListener('click', e => {
+    const btn = e.target.closest('.sr-tier');
+    if (!btn) return;
+    srTier = btn.dataset.tier;
+    el.srTiers.querySelectorAll('.sr-tier').forEach(b => b.classList.toggle('active', b === btn));
+    renderSentRead();
+  });
+  el.srShuffle.addEventListener('click', () => renderSentRead());
   // ---- keyboard ----
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON' && e.key === ' ') return;
@@ -1557,6 +1706,7 @@
     if (mode === 'write') initWriter();
     if (mode === 'pinyin') renderPinyinChart();
     if (mode === 'tone') { renderToneCards(); renderRecDemo(); }
+    if (mode === 'sentread') renderSentRead();
     updateProgress();
   }
   el.langBtn.addEventListener('click', () => {

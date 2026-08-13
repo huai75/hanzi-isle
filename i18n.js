@@ -2,7 +2,7 @@
 window.I18N = {
   zh: {
     subtitle: "汉字岛 · 汉语水平考试词汇",
-    tabStudy: "学习", tabWrite: "笔画", tabQuiz: "练习", tabTone: "声调", tabPinyin: "拼音", tabPlacement: "测试", tabReview: "复习", tabSentence: "造句", tabStats: "统计", tabIdiom: "成语",
+    tabStudy: "学习", tabWrite: "笔画", tabQuiz: "练习", tabTone: "声调", tabPinyin: "拼音", tabPlacement: "测试", tabReview: "复习", tabSentRead: "句子", tabSentence: "造句", tabStats: "统计", tabIdiom: "成语",
     hint: "点击卡片翻面",
     writeNote: "多字词显示第一个字的笔画",
     animateBtn: "▶ 播放动画", quizBtn: "✍ 练习书写", showBtn: "👁 显示答案", writeNext: "下一词 →",
@@ -36,6 +36,8 @@ window.I18N = {
     ,
     statsTitle: "学习统计", statsStreak: "连续打卡（天）", statsTotal: "累计学习（词）",
     statsTodayStudy: "今日学习", statsTodayReview: "今日复习", statsHeatmap: "最近 28 天", idiomNext: "下一个 →",
+    srTitle: "句子精读", srShort: "短句", srMid: "中句", srLong: "长句", srShuffle: "换一批",
+    srHint: "点击卡片翻面看拼音和翻译", srLookup: "点击句子中的词查看释义", srNone: "这一档还没有句子", srCount: "{n} 条",
     recTitle: "🎤 录音练声调 · 跟读对比音高曲线", recStart: "🎤 开始录音", recStop: "⏹ 停止", recClear: "重来",
     recUnsupported: "当前浏览器不支持麦克风", recInsecure: "麦克风需要 localhost 或 HTTPS（双击打开 file:// 不行，请起本地服务）",
     recDenied: "麦克风权限被拒绝，请在浏览器设置里允许", recNoVoice: "没听到声音，请靠近麦克风再试一次",
@@ -43,7 +45,7 @@ window.I18N = {
   },
   en: {
     subtitle: "HSK Vocabulary",
-    tabStudy: "Study", tabWrite: "Writing", tabQuiz: "Quiz", tabTone: "Tones", tabPinyin: "Pinyin", tabPlacement: "Test", tabReview: "Review", tabSentence: "Sentence", tabStats: "Stats", tabIdiom: "Idioms",
+    tabStudy: "Study", tabWrite: "Writing", tabQuiz: "Quiz", tabTone: "Tones", tabPinyin: "Pinyin", tabPlacement: "Test", tabReview: "Review", tabSentRead: "Sentences", tabSentence: "Sentence", tabStats: "Stats", tabIdiom: "Idioms",
     hint: "Click the card to flip",
     writeNote: "Showing strokes of the first character",
     animateBtn: "▶ Play animation", quizBtn: "✍ Practice writing", showBtn: "👁 Show answer", writeNext: "Next →",
@@ -77,6 +79,8 @@ window.I18N = {
     ,
     statsTitle: "Learning Stats", statsStreak: "Day streak", statsTotal: "Total studied",
     statsTodayStudy: "Studied today", statsTodayReview: "Reviewed today", statsHeatmap: "Last 28 days", idiomNext: "Next →",
+    srTitle: "Sentence Reading", srShort: "Short", srMid: "Medium", srLong: "Long", srShuffle: "Shuffle",
+    srHint: "Tap the card to see pinyin & translation", srLookup: "Tap a word to look it up", srNone: "No sentences in this tier yet", srCount: "{n} sentences",
     recTitle: "🎤 Record & compare your tone", recStart: "🎤 Record", recStop: "⏹ Stop", recClear: "Reset",
     recUnsupported: "Microphone is not supported in this browser", recInsecure: "Microphone needs localhost or HTTPS (double-click file:// won't work — run a local server)",
     recDenied: "Microphone access denied — allow it in browser settings", recNoVoice: "No voice detected — get closer to the mic and try again",
