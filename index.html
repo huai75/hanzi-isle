@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hanzi Isle · HSK 1-6</title>
+<style>
+  :root {
+    --bg: #f4f9fb; --card: #ffffff; --ink: #1c2b36; --ink-soft: #5a7080;
+    --accent: #0e7c86; --accent-soft: #dff3f5; --shadow: rgba(14,60,80,.12);
+    --ok: #1e8e5a; --ok-soft: #d9f2e4; --bad: #c0392b; --bad-soft: #fbe4e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1a21; --card: #16262f; --ink: #e8f0f4; --ink-soft: #93a9b6;
+      --accent: #4fc3cf; --accent-soft: #1e3a44; --shadow: rgba(0,0,0,.4);
+      --ok: #4fce8d; --ok-soft: #173d2c; --bad: #ff7d6b; --bad-soft: #4a211c;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink);
+    min-height: 100vh; display: flex; flex-direction: column;
+    transition: background .3s, color .3s;
+  }
+  header {
+    padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header .sub { font-size: 13px; color: var(--ink-soft); }
+  #progress { margin-left: auto; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  select {
+    font-size: 14px; padding: 6px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+    background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  .tabs { display: flex; gap: 8px; }
+  .tab {
+    font-size: 14px; padding: 7px 16px; border-radius: 999px; border: none; cursor: pointer;
+    background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--ink-soft); font-weight: 600;
+    transition: all .2s;
+  }
+  .tab.active { background: var(--accent); color: #fff; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .panel { width: min(460px, 94vw); display: none; }
+  .panel.active { display: block; }
+  #card {
+    background: var(--card); border-radius: 20px; box-shadow: 0 12px 40px var(--shadow);
+    cursor: pointer; user-select: none; min-height: 320px; overflow: hidden;
+    transition: transform .35s ease, box-shadow .35s ease; position: relative;
+  }
+  #card:hover { transform: translateY(-3px); }
+  .face { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; }
+  .face.front { position: relative; z-index: 1; background: var(--card); border-radius: inherit; min-height: inherit; }
+  .face.back { position: absolute; inset: 0; opacity: 0; transition: opacity .25s ease; background: var(--accent-soft); border-radius: inherit; }
+  /* spotlight mask: hover reveals the back side only where the cursor is */
+  #card:not(.flipped):hover .face.front {
+    -webkit-mask-image: radial-gradient(circle 95px at var(--mx, 50%) var(--my, 50%), transparent 55%, black 130%);
+    mask-image: radial-gradient(circle 95px at var(--mx, 50%) var(--my, 50%), transparent 55%, black 130%);
+  }
+  #card:not(.flipped):hover .face.back { opacity: 1; }
+  #card.flipped .face.front { visibility: hidden; }
+  #card.flipped .face.back { opacity: 1; }
+  #hanzi { font-size: 96px; font-weight: 600; line-height: 1.15; letter-spacing: .04em; }
+  #pinyin { font-size: 26px; color: var(--accent); font-weight: 500; letter-spacing: .06em; }
+  #divider { width: 56px; height: 2px; background: var(--accent-soft); border-radius: 2px; }
+  #en { font-size: 18px; line-height: 1.6; text-align: center; }
+  #meta { font-size: 12px; color: var(--ink-soft); display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  #meta .tag { background: var(--accent-soft); color: var(--accent); padding: 3px 10px; border-radius: 999px; font-weight: 600; }
+  #hint { position: absolute; bottom: 10px; left: 0; right: 0; font-size: 12px; color: var(--ink-soft); text-align: center; opacity: .7; }
+  .controls { display: flex; justify-content: center; gap: 12px; padding: 16px 20px 22px; flex-wrap: wrap; }
+  button {
+    font-size: 15px; padding: 10px 22px; border-radius: 12px; border: none;
+    background: var(--accent); color: #fff; cursor: pointer; font-weight: 600;
+    transition: filter .2s, transform .15s, box-shadow .2s;
+  }
+  button:hover { filter: brightness(1.08); transform: translateY(-2px); box-shadow: 0 8px 20px var(--shadow); }
+  button:active { transform: scale(.96); }
+  button.ghost { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  #speakBtn { border-radius: 50%; padding: 10px 14px; font-size: 18px; }
+  .reveal { animation: reveal .3s ease; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  /* writing panel */
+  #writeWord { font-size: 40px; font-weight: 600; text-align: center; margin-bottom: 6px; letter-spacing: .05em; }
+  #writePinyin { font-size: 16px; color: var(--accent); text-align: center; margin-bottom: 12px; }
+  #writerBox { background: var(--card); border-radius: 20px; box-shadow: 0 12px 40px var(--shadow); padding: 10px; text-align: center; }
+  #writerBox svg { width: 260px; height: 260px; }
+  #writeNote { font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 10px; }
+  .write-controls { display: flex; justify-content: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  /* quiz panel */
+  #quizPrompt { text-align: center; margin-bottom: 6px; }
+  #quizPrompt .big { font-size: 72px; font-weight: 600; }
+  #quizPrompt .mid { font-size: 26px; color: var(--accent); font-weight: 500; }
+  #quizQuestion { font-size: 14px; color: var(--ink-soft); margin-bottom: 16px; text-align: center; }
+  #quizOptions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .opt {
+    font-size: 16px; padding: 16px 10px; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--ink) 18%, transparent);
+    background: var(--card); color: var(--ink); cursor: pointer; font-weight: 500; transition: all .15s;
+  }
+  .opt:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); box-shadow: 0 6px 16px var(--shadow); }
+  .opt.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .opt.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+  .opt:disabled { opacity: .7; }
+  #quizFeedback { text-align: center; font-size: 14px; min-height: 22px; margin-top: 14px; color: var(--ink-soft); }
+  #quizScore { text-align: center; font-size: 13px; color: var(--ink-soft); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .speak-mini { background: none; border: none; cursor: pointer; font-size: 22px; padding: 0 6px; vertical-align: middle; }
+  /* tone learning */
+  .tone-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .tone-card {
+    background: var(--card); border-radius: 16px; padding: 16px 14px; text-align: center;
+    box-shadow: 0 6px 24px var(--shadow); cursor: pointer; transition: transform .2s, box-shadow .2s; user-select: none;
+  }
+  .tone-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px var(--shadow); }
+  .tone-card .tone-sym { font-size: 42px; font-weight: 700; color: var(--accent); line-height: 1.2; }
+  .tone-card .tone-name { font-size: 15px; font-weight: 600; margin: 4px 0 2px; }
+  .tone-card .tone-desc { font-size: 12px; color: var(--ink-soft); }
+  .tone-card .tone-examples { font-size: 20px; margin-top: 8px; letter-spacing: .1em; }
+  .tone-card .tone-examples small { font-size: 12px; color: var(--ink-soft); letter-spacing: normal; margin-left: 4px; }
+  .tone-curve { width: 100%; height: 46px; margin-top: 6px; }
+  /* pitch recording */
+  .record-box { margin-top: 20px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding-top: 16px; }
+  .record-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; text-align: center; }
+  .record-targets { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; }
+  .record-targets button {
+    font-size: 15px; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+    background: var(--card); color: var(--ink-soft); font-weight: 600; transition: all .2s;
+  }
+  .record-targets button.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .record-demo { text-align: center; font-size: 38px; min-height: 48px; margin-bottom: 6px; user-select: none; }
+  .record-demo .py { font-size: 17px; color: var(--accent); margin-left: 8px; cursor: pointer; }
+  .record-canvas-wrap { border: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); border-radius: 12px; padding: 8px; background: var(--card); margin-bottom: 10px; }
+  #pitchCanvas { width: 100%; height: 150px; display: block; border-radius: 8px; background: var(--card); }
+  .rec-status { text-align: center; font-size: 13px; color: var(--ink-soft); min-height: 18px; margin-bottom: 8px; }
+  .record-btns { display: flex; gap: 8px; justify-content: center; }
+  .rec-result { text-align: center; font-size: 15px; font-weight: 600; min-height: 22px; margin-top: 12px; }
+  .tone-quiz-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .tone-quiz-row button {
+    font-size: 18px; min-width: 64px; padding: 12px 16px; border-radius: 12px;
+    background: var(--card); color: var(--accent); border: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .tone-quiz-row button.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+  .tone-quiz-row button.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+  .tone-quiz-question { text-align: center; font-size: 15px; color: var(--ink-soft); margin-bottom: 4px; }
+  .tone-quiz-target { text-align: center; font-size: 56px; font-weight: 600; min-height: 68px; margin: 6px 0; }
+  .tone-quiz-target .py { font-size: 20px; color: var(--accent); margin-left: 10px; }
+  /* pinyin chart */
+  .pinyin-section { margin-bottom: 14px; }
+  .pinyin-section h3 { font-size: 13px; color: var(--ink-soft); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .05em; }
+  .pinyin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+  .pinyin-btn {
+    background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+    border-radius: 12px; padding: 10px 4px; cursor: pointer; text-align: center; transition: all .15s;
+  }
+  .pinyin-btn:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); box-shadow: 0 6px 16px var(--shadow); }
+  .pinyin-btn .py { font-size: 18px; font-weight: 700; color: var(--ink); }
+  .pinyin-btn .ch { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  #pinyinPlay { text-align: center; margin-bottom: 12px; font-size: 15px; color: var(--ink-soft); min-height: 22px; }
+  /* placement test */
+  .place-box { background: var(--card); border-radius: 20px; box-shadow: 0 12px 40px var(--shadow); padding: 36px 28px; text-align: center; }
+  .place-title { font-size: 26px; font-weight: 700; margin-bottom: 10px; }
+  .place-desc { font-size: 15px; color: var(--ink-soft); line-height: 1.7; margin-bottom: 22px; }
+  .place-level-big { font-size: 58px; font-weight: 800; color: var(--accent); margin: 10px 0 6px; }
+  .place-result-line { font-size: 16px; color: var(--ink-soft); margin-bottom: 20px; }
+  .place-progress { font-size: 13px; color: var(--ink-soft); margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+  .place-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  /* sentence building */
+  .sent-answer {
+    min-height: 62px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
+    border: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 14px; padding: 12px; margin-bottom: 14px;
+  }
+  .sent-words { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px; min-height: 44px; }
+  .chip { font-size: 17px; padding: 8px 16px; border-radius: 999px; border: none; background: var(--accent-soft); color: var(--ink); cursor: pointer; font-weight: 500; transition: all .15s; }
+  .chip:hover { transform: translateY(-2px); box-shadow: 0 4px 12px var(--shadow); }
+  .chip.used { opacity: .35; cursor: default; transform: none; box-shadow: none; }
+  .chip.answer-chip { background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <button id="langBtn" title="切换语言 Language">中 / EN</button>
+  <h1>Hanzi Isle</h1>
+  <span class="sub" data-i18n="subtitle">汉语水平考试词汇</span>
+  <select id="levelSelect"></select>
+  <div class="tabs">
+    <button class="tab active" data-mode="study" data-i18n="tabStudy">学习</button>
+    <button class="tab" data-mode="write" data-i18n="tabWrite">笔画</button>
+    <button class="tab" data-mode="quiz" data-i18n="tabQuiz">练习</button>
+    <button class="tab" data-mode="tone" data-i18n="tabTone">声调</button>
+    <button class="tab" data-mode="pinyin" data-i18n="tabPinyin">拼音</button>
+    <button class="tab" data-mode="placement" data-i18n="tabPlacement">测试</button>
+    <button class="tab" data-mode="review" data-i18n="tabReview">复习</button>
+    <button class="tab" data-mode="sentence" data-i18n="tabSentence">造句</button>
+    <button class="tab" data-mode="stats" data-i18n="tabStats">统计</button>
+    <button class="tab" data-mode="idiom" data-i18n="tabIdiom">成语</button>
+  </div>
+  <span id="progress"></span>
+</header>
+
+<main>
+  <!-- study mode -->
+  <div class="panel active" id="panel-study">
+    <div id="card">
+      <div class="face front">
+        <div id="hanzi"></div>
+        <div id="pinyin"></div>
+        <div id="divider"></div>
+      </div>
+      <div class="face back">
+        <div id="en"></div>
+        <div id="meta"></div>
+      </div>
+      <div id="hint" data-i18n="hint">点击卡片翻面 · Click to flip</div>
+    </div>
+  </div>
+  <!-- writing mode -->
+  <div class="panel" id="panel-write">
+    <div id="writeWord"></div>
+    <div id="writePinyin"><span id="writePinyinText"></span><button class="speak-mini" id="writeSpeak" title="发音 Speak">🔊</button></div>
+    <div id="writerBox"><div id="writerTarget"></div></div>
+    <div id="writeNote" data-i18n="writeNote">多字词显示第一个字的笔画 · Showing strokes of the first character</div>
+    <div class="write-controls">
+      <button id="animateBtn" class="ghost" data-i18n="animateBtn">▶ 播放动画</button>
+      <button id="quizBtn" data-i18n="quizBtn">✍ 练习书写</button>
+      <button id="showBtn" class="ghost" data-i18n="showBtn">👁 显示答案</button>
+      <button id="writeNext" class="ghost" data-i18n="writeNext">下一词 →</button>
+    </div>
+  </div>
+  <!-- quiz mode -->
+  <div class="panel" id="panel-quiz">
+    <div id="quizPrompt"></div>
+    <div id="quizQuestion"></div>
+    <div id="quizOptions"></div>
+    <div id="quizFeedback"></div>
+    <div id="quizScore"></div>
+    <div class="controls" style="padding: 14px 0 0;">
+      <button id="quizNext" class="ghost" data-i18n="quizNext">下一题 →</button>
+      <button id="quizAgain" class="ghost" data-i18n="quizAgain">换一组题</button>
+    </div>
+  </div>
+  <!-- tone learning -->
+  <div class="panel" id="panel-tone">
+    <div class="tone-cards" id="toneCards"></div>
+    <div class="controls" style="padding: 2px 0 12px;">
+      <button id="toneCompare" class="ghost" data-i18n="compareTones">🔊 四声对比</button>
+    </div>
+    <div class="tone-quiz-question" data-i18n="toneQuestion">听发音，选声调 · Listen and choose the tone</div>
+    <div class="tone-quiz-target" id="toneTarget"></div>
+    <div class="tone-quiz-row" id="toneQuizRow"></div>
+    <div id="toneFeedback" style="text-align:center;font-size:14px;min-height:22px;margin-top:12px;color:var(--ink-soft);"></div>
+    <div id="toneScore" style="text-align:center;font-size:13px;color:var(--ink-soft);margin-top:6px;"></div>
+    <div class="controls" style="padding: 12px 0 0;">
+      <button id="toneReplay" class="ghost" data-i18n="toneReplay">🔊 再听一次</button>
+      <button id="toneNext" class="ghost" data-i18n="quizNext">下一题 →</button>
+    </div>
+    <!-- pitch practice: record & compare with the standard tone contour -->
+    <div class="record-box" id="recBox">
+      <div class="record-title" data-i18n="recTitle">🎤 录音练声调 · Record &amp; compare your tone</div>
+      <div class="record-targets" id="recTargets"></div>
+      <div class="record-demo" id="recDemo"></div>
+      <div class="record-canvas-wrap"><canvas id="pitchCanvas" width="560" height="160"></canvas></div>
+      <div id="recStatus" class="rec-status"></div>
+      <div class="record-btns">
+        <button id="recStart" data-i18n="recStart">🎤 开始录音</button>
+        <button id="recStop" class="ghost" disabled data-i18n="recStop">⏹ 停止</button>
+        <button id="recClear" class="ghost" data-i18n="recClear">重来</button>
+      </div>
+      <div id="recResult" class="rec-result"></div>
+    </div>
+  </div>
+  <!-- pinyin chart -->
+  <div class="panel" id="panel-pinyin">
+    <div id="pinyinPlay" data-i18n="pinyinPlay">点击声母/韵母，听读音 · Tap to hear</div>
+    <div class="pinyin-section" id="pinyinInitials"></div>
+    <div class="pinyin-section" id="pinyinFinals"></div>
+  </div>
+  <!-- placement test -->
+  <div class="panel" id="panel-placement">
+    <div class="place-box" id="placeIntro">
+      <div class="place-title" data-i18n="placeTitle">中文水平测试</div>
+      <div class="place-desc" data-i18n="placeIntro">回答几道选择题，我们帮你测出合适的 HSK 级别。答对 2 题晋级下一级，最多测到 6 级。</div>
+      <div class="place-btns">
+        <button id="placeStart" data-i18n="placeStart">开始测试</button>
+        <button id="placeSkip" class="ghost" data-i18n="placeSkip">跳过测试</button>
+      </div>
+    </div>
+    <div class="place-box" id="placeTest" style="display:none">
+      <div class="place-progress" id="placeProgress"></div>
+      <div id="placePrompt"></div>
+      <div id="placeQuestion"></div>
+      <div id="placeOptions"></div>
+      <div id="placeFeedback" style="font-size:14px;min-height:22px;margin-top:14px;color:var(--ink-soft);"></div>
+      <button id="placeNext" class="ghost" style="display:none;margin-top:12px;" data-i18n="quizNext">下一题 →</button>
+    </div>
+    <div class="place-box" id="placeResult" style="display:none">
+      <div class="place-title" data-i18n="placeDone">测试完成！</div>
+      <div class="place-level-big" id="placeResultLevel"></div>
+      <div class="place-result-line" id="placeResultDesc"></div>
+      <div class="place-result-line" id="placeSuggest"></div>
+      <div class="place-btns">
+        <button id="placeEnter" data-i18n="placeEnter">进入 HSK 1 学习</button>
+        <button id="placeRetry" class="ghost" data-i18n="placeRetry">重新测试</button>
+      </div>
+    </div>
+  </div>
+  <!-- spaced review -->
+  <div class="panel" id="panel-review">
+    <div class="place-box" id="reviewIntro">
+      <div class="place-title" data-i18n="reviewTitle">间隔复习</div>
+      <div class="place-desc" id="reviewDueCount"></div>
+      <div class="place-desc" id="reviewWrongCount" style="color:var(--bad);"></div>
+      <div class="place-btns">
+        <button id="reviewStart" data-i18n="reviewStart">开始复习</button>
+        <button id="reviewWrongBtn" class="ghost" data-i18n="reviewWrong">复习错词</button>
+      </div>
+    </div>
+    <div class="place-box" id="reviewCard" style="display:none">
+      <div class="place-progress" id="reviewProgress"></div>
+      <div id="reviewWord" class="tone-quiz-target"></div>
+      <div id="reviewInfo" style="text-align:center;color:var(--ink-soft);font-size:14px;margin-bottom:12px;"></div>
+      <div id="reviewEn" style="text-align:center;font-size:17px;line-height:1.7;min-height:50px;margin-bottom:14px;"></div>
+      <div class="place-btns">
+        <button id="reviewDont" class="ghost" data-i18n="srsDont">✘ 不认识</button>
+        <button id="reviewSoSo" class="ghost" data-i18n="srsSoSo">？模糊</button>
+        <button id="reviewKnow" data-i18n="srsKnow">✔ 认识</button>
+      </div>
+    </div>
+    <div class="place-box" id="reviewDone" style="display:none">
+      <div class="place-title" data-i18n="reviewDone">复习完成！</div>
+      <div class="place-desc" id="reviewDoneStats"></div>
+      <div class="place-btns">
+        <button id="reviewAgain" class="ghost" data-i18n="reviewAgain">再来一轮</button>
+      </div>
+    </div>
+  </div>
+  <!-- sentence building -->
+  <div class="panel" id="panel-sentence">
+    <div class="place-box">
+      <div class="place-progress" id="sentProgress"></div>
+      <div id="sentEn" style="text-align:center;font-size:16px;color:var(--ink-soft);margin-bottom:14px;"></div>
+      <div class="sent-answer" id="sentAnswer"></div>
+      <div class="sent-words" id="sentWords"></div>
+      <div id="sentFeedback" style="text-align:center;font-size:15px;min-height:24px;margin-top:8px;color:var(--ink-soft);"></div>
+      <div id="sentCorrect" style="text-align:center;font-size:20px;min-height:30px;margin-top:4px;font-weight:600;"></div>
+      <div id="sentGrammar" style="text-align:center;font-size:14px;min-height:22px;margin-top:4px;color:var(--accent);"></div>
+      <div class="place-btns">
+        <button id="sentCheck" data-i18n="sentCheck">检查</button>
+        <button id="sentReset" class="ghost" data-i18n="sentReset">重排</button>
+        <button id="sentNext" class="ghost" data-i18n="quizNext">下一句 →</button>
+      </div>
+    </div>
+  </div>
+  <!-- learning stats -->
+  <div class="panel" id="panel-stats">
+    <div class="place-box">
+      <div class="place-title" data-i18n="statsTitle">学习统计</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;">
+        <div class="tone-card"><div class="tone-sym" id="statStreak">0</div><div class="tone-desc" data-i18n="statsStreak">连续打卡（天）</div></div>
+        <div class="tone-card"><div class="tone-sym" id="statTotal">0</div><div class="tone-desc" data-i18n="statsTotal">累计学习（词）</div></div>
+        <div class="tone-card"><div class="tone-sym" id="statStudied">0</div><div class="tone-desc" data-i18n="statsTodayStudy">今日学习</div></div>
+        <div class="tone-card"><div class="tone-sym" id="statReviewed">0</div><div class="tone-desc" data-i18n="statsTodayReview">今日复习</div></div>
+      </div>
+      <div class="place-desc" data-i18n="statsHeatmap">最近 28 天</div>
+      <div id="statsHeatmap" style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:10px;"></div>
+    </div>
+  </div>
+  <!-- idioms -->
+  <div class="panel" id="panel-idiom">
+    <div class="place-box">
+      <div class="place-progress" id="idiomCount"></div>
+      <div id="idiomWord" class="tone-quiz-target" style="font-size:60px;"></div>
+      <div id="idiomPy" style="text-align:center;font-size:20px;color:var(--accent);margin-bottom:10px;"></div>
+      <div id="idiomExp" style="text-align:center;font-size:16px;line-height:1.8;color:var(--ink-soft);min-height:60px;margin-bottom:14px;"></div>
+      <div class="place-btns">
+        <button id="idiomSpeak" class="ghost">🔊</button>
+        <button id="idiomNext" data-i18n="idiomNext">下一个 →</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="controls" id="studyControls">
+  <button id="prevBtn" class="ghost" data-i18n="prevBtn">← 上一张</button>
+  <button id="speakBtn" title="发音 Speak">🔊</button>
+  <button id="flipBtn" class="ghost" data-i18n="flipBtn">翻面</button>
+  <button id="srsDont" class="ghost" data-i18n="srsDont">✘ 不认识</button>
+  <button id="srsSoSo" class="ghost" data-i18n="srsSoSo">？模糊</button>
+  <button id="srsKnow" data-i18n="srsKnow">✔ 认识</button>
+  <button id="nextBtn" data-i18n="nextBtn">下一张 →</button>
+</footer>
+
+<script src="i18n.js"></script>
+<script src="data-hsk1.js"></script>
+<script src="data-hsk2.js"></script>
+<script src="data-hsk3.js"></script>
+<script src="data-hsk4.js"></script>
+<script src="data-hsk5.js"></script>
+<script src="data-hsk6.js"></script>
+<script src="sentences-data.js"></script>
+<script src="chengyu-data.js"></script>
+<script src="lib/hanzi-writer.min.js"></script>
+<script>
+(() => {
+  // ---- language ----
+  const I18N = window.I18N || { zh: {}, en: {} };
+  let lang = 'en'; // default English for foreign learners
+  try { const saved = localStorage.getItem('hanzi-lang'); if (saved === 'zh' || saved === 'en') lang = saved; } catch (e) {}
+  const t = key => (I18N[lang] && I18N[lang][key]) || key;
+
+  const LEVELS = {};
+  for (let i = 1; i <= 6; i++) {
+    const d = window['HSK' + i] || [];
+    LEVELS[i] = d.filter(w => w && w.h);
+  }
+  const WORDS = () => LEVELS[curLevel] || [];
+
+  const POS = {
+    n:'noun', v:'verb', t:'time word', r:'pronoun', g:'morpheme', d:'adverb',
+    a:'adjective', m:'numeral', vn:'gerund', q:'measure word', b:'attributive',
+    f:'direction word', ad:'adverbial', qt:'time measure', y:'modal particle',
+    p:'preposition', u:'particle', an:'adj/noun', tg:'time morpheme',
+    nz:'proper noun', k:'suffix', nr:'person name', qv:'verb measure',
+    mq:'num+measure', cc:'conjunction', e:'interjection', c:'conjunction',
+    ns:'place name'
+  };
+  const posLabel = s => (s || '').split(',').filter(Boolean).map(c => POS[c] || c).join(' · ');
+
+  let curLevel = 1;
+  let mode = 'study';
+  let idx = 0;
+  let flipped = false;
+  let writer = null;
+  let quiz = null; // { word, kind, options, answer }
+
+  const $ = id => document.getElementById(id);
+  const el = {
+    levelSelect: $('levelSelect'), tabs: document.querySelectorAll('.tab'), langBtn: $('langBtn'),
+    progress: $('progress'), panels: { study: $('panel-study'), write: $('panel-write'), quiz: $('panel-quiz'), tone: $('panel-tone'), pinyin: $('panel-pinyin'), placement: $('panel-placement'), review: $('panel-review'), sentence: $('panel-sentence'), stats: $('panel-stats'), idiom: $('panel-idiom') },
+    card: $('card'), hanzi: $('hanzi'), pinyin: $('pinyin'), en: $('en'), meta: $('meta'),
+    prev: $('prevBtn'), next: $('nextBtn'), flip: $('flipBtn'), speak: $('speakBtn'),
+    writeWord: $('writeWord'), writePinyin: $('writePinyin'), writeSpeak: $('writeSpeak'), writeNote: $('writeNote'),
+    animateBtn: $('animateBtn'), quizBtn: $('quizBtn'), showBtn: $('showBtn'), writeNext: $('writeNext'),
+    quizPrompt: $('quizPrompt'), quizQuestion: $('quizQuestion'), quizOptions: $('quizOptions'),
+    quizFeedback: $('quizFeedback'), quizScore: $('quizScore'), quizNext: $('quizNext'), quizAgain: $('quizAgain'),
+    placeIntro: $('placeIntro'), placeTest: $('placeTest'), placeResult: $('placeResult'),
+    studyControls: $('studyControls')
+  };
+
+  // ---- init level select ----
+  const levelCounts = {};
+  for (let i = 1; i <= 6; i++) levelCounts[i] = (window['HSK' + i] || []).length;
+  for (let i = 1; i <= 6; i++) {
+    levelCounts[i] = (window['HSK' + i] || []).length;
+  }
+  function rebuildLevelSelect() {
+    const cur = el.levelSelect.value || '1';
+    el.levelSelect.innerHTML = '';
+    for (let i = 1; i <= 6; i++) {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = lang === 'zh'
+        ? 'HSK ' + i + '（' + levelCounts[i] + ' 词）'
+        : 'HSK ' + i + ' (' + levelCounts[i] + ' words)';
+      el.levelSelect.appendChild(opt);
+    }
+    el.levelSelect.value = cur;
+  }
+  el.levelSelect.addEventListener('change', () => {
+    curLevel = parseInt(el.levelSelect.value, 10);
+    idx = 0; flipped = false;
+    renderStudy(false);
+    if (mode === 'write') initWriter();
+  });
+
+  // ---- speech ----
+  let zhVoice = null;
+  function pickZhVoice() {
+    if (!('speechSynthesis' in window)) return;
+    const vs = speechSynthesis.getVoices() || [];
+    zhVoice = vs.find(v => v.lang && v.lang.toLowerCase().startsWith('zh') && /xiaoxiao|huihui|yaoyao|kangkang|tingting|yunjian|meijia/i.test(v.name))
+      || vs.find(v => v.lang && v.lang.toLowerCase().startsWith('zh'))
+      || null;
+  }
+  if ('speechSynthesis' in window) {
+    pickZhVoice();
+    speechSynthesis.onvoiceschanged = pickZhVoice;
+  }
+  function speak(text) {
+    if (!('speechSynthesis' in window) || !text) return;
+    if (typeof SpeechSynthesisUtterance === 'undefined') return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    if (zhVoice) u.voice = zhVoice;
+    u.rate = 0.55;
+    speechSynthesis.speak(u);
+  }
+  // real human audio for four-tone examples, from Punpuf/shenzhen-mandarin-audio (GitHub) - local copies in lib/audio/
+  const TONE_GROUPS = [
+    { sym: 'ma', chars: ['妈', '麻', '马', '骂'], pys: ['mā', 'má', 'mǎ', 'mà'] },
+    { sym: 'ba', chars: ['八', '拔', '把', '爸'], pys: ['bā', 'bá', 'bǎ', 'bà'] },
+    { sym: 'da', chars: ['搭', '达', '打', '大'], pys: ['dā', 'dá', 'dǎ', 'dà'] },
+    { sym: 'ge', chars: ['哥', '格', '葛', '个'], pys: ['gē', 'gé', 'gě', 'gè'] }
+  ];
+  const TONE_EX = {};
+  const TONE_EXAMPLES = [];
+  for (const g of TONE_GROUPS) {
+    g.chars.forEach((ch, i) => {
+      const ex = { h: ch, py: g.pys[i], tone: i + 1, src: 'lib/audio/' + g.sym + (i + 1) + '.m4a' };
+      TONE_EX[ch] = ex;
+      TONE_EXAMPLES.push(ex);
+    });
+  }
+  // play real audio for an example character; fall back to TTS if the file is missing
+  function playToneAudio(ex) {
+    if (!ex) return;
+    if (typeof Audio !== 'undefined') {
+      try {
+        const a = new Audio(ex.src);
+        a.play().catch(() => speak(ex.h));
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    speak(ex.h);
+  }
+  // play ma1-ma4 in sequence so learners can compare the four tones (real audio)
+  function speakToneComparison() {
+    const seq = TONE_GROUPS[0].chars.map((ch, i) => TONE_EX[ch]);
+    if (typeof Audio !== 'undefined') {
+      try {
+        seq.forEach((ex, i) => {
+          setTimeout(() => {
+            const a = new Audio(ex.src);
+            a.play().catch(() => {});
+          }, i * 1100);
+        });
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    seq.forEach((ex, i) => {
+      setTimeout(() => {
+        const u = new SpeechSynthesisUtterance(ex.h);
+        u.lang = 'zh-CN';
+        if (zhVoice) u.voice = zhVoice;
+        u.rate = 0.5;
+        speechSynthesis.speak(u);
+      }, i * 1200);
+    });
+  }
+
+  // ---- study mode ----
+  function renderStudy(animate) {
+    const w = WORDS()[idx];
+    if (!w) return;
+    el.hanzi.textContent = w.h;
+    el.pinyin.textContent = w.py;
+    el.en.textContent = w.en;
+    el.meta.innerHTML =
+      `<span class="tag">${posLabel(w.pos)}</span>` +
+      (w.tr && w.tr !== w.h ? `<span class="tag">${t('tradTag')} ${w.tr}</span>` : '');
+    el.card.classList.toggle('flipped', flipped);
+    updateProgress();
+    if (animate) {
+      el.card.classList.remove('reveal');
+      void el.card.offsetWidth;
+      el.card.classList.add('reveal');
+    }
+  }
+  function updateProgress() {
+    const total = WORDS().length;
+    if (mode === 'study') el.progress.textContent = (idx + 1) + ' / ' + total;
+    else if (mode === 'quiz' && quiz) el.progress.textContent = quiz.score.correct + '/' + quiz.score.total;
+    else if (mode === 'tone' && toneQuiz) el.progress.textContent = toneQuiz.score.correct + '/' + toneQuiz.score.total;
+    else if (mode === 'pinyin') el.progress.textContent = '声母23 · 韵母24';
+    else if (mode === 'placement') el.progress.textContent = place.phase === 'tone'
+      ? t('placeTonePhase') + ' ' + place.toneTotal + '/3'
+      : place.phase === 'vocab'
+        ? t('placeTesting') + ' HSK ' + place.level + ' · ' + place.qTotal + ' ' + t('placeQ')
+        : t('tabPlacement');
+    else if (mode === 'review') el.progress.textContent = review.queue.length ? (review.idx + 1) + ' / ' + review.queue.length : t('tabReview');
+    else if (mode === 'sentence') el.progress.textContent = sent.current ? t('tabSentence') + ' · ' + sent.list.length : t('tabSentence');
+    else if (mode === 'stats') el.progress.textContent = t('tabStats') + ' · ' + (stats.streak || 0);
+    else el.progress.textContent = total + ' 词';
+  }
+  function flip() { flipped = !flipped; renderStudy(false); }
+  function studyNext() { idx = (idx + 1) % WORDS().length; flipped = false; renderStudy(true); }
+  function studyPrev() { idx = (idx - 1 + WORDS().length) % WORDS().length; flipped = false; renderStudy(true); }
+  el.card.addEventListener('click', flip);
+  // spotlight mask follows the cursor over the card
+  el.card.addEventListener('mousemove', e => {
+    const r = el.card.getBoundingClientRect();
+    el.card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    el.card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+  el.flip.addEventListener('click', e => { e.stopPropagation(); flip(); });
+  el.next.addEventListener('click', studyNext);
+  el.prev.addEventListener('click', studyPrev);
+  el.speak.addEventListener('click', e => { e.stopPropagation(); speak(WORDS()[idx] && WORDS()[idx].h); });
+
+  // ---- writing mode ----
+  function initWriter() {
+    destroyWriter();
+    const w = WORDS()[idx];
+    if (!w) return;
+    const ch = w.h.charAt(0); // first character for stroke animation
+    el.writeWord.textContent = w.h;
+    $('writePinyinText').textContent = w.py + ' ';
+    if (typeof HanziWriter === 'undefined') {
+      el.writeNote.textContent = t('libMissing');
+      return;
+    }
+    try {
+      writer = HanziWriter.create('writerTarget', ch, {
+        width: 260, height: 260, padding: 6,
+        showOutline: true, showCharacter: false, showHintAfterMisses: 3,
+        strokeAnimationSpeed: 1.2
+      });
+      writer.animateCharacter();
+      el.writeNote.textContent = t('writeNoteFirst') + ' ' + ch;
+    } catch (err) {
+      el.writeNote.textContent = t('dataUnavailable') + ' ' + ch;
+    }
+  }
+  function destroyWriter() {
+    if (writer) { try { writer = null; } catch (e) {} }
+    const t = $('writerTarget');
+    if (t) t.innerHTML = '';
+  }
+  el.animateBtn.addEventListener('click', () => { if (writer) writer.animateCharacter(); });
+  el.quizBtn.addEventListener('click', () => { if (writer) writer.quiz(); });
+  el.showBtn.addEventListener('click', () => {
+    if (!writer) return;
+    writer.showCharacter();
+    setTimeout(() => writer.hideCharacter(), 2500);
+  });
+  el.writeNext.addEventListener('click', () => { studyNext(); initWriter(); });
+  el.writeSpeak.addEventListener('click', () => speak(WORDS()[idx] && WORDS()[idx].h));
+
+  // ---- quiz mode ----
+  const QUIZ_KINDS = [
+    { id: 'py', qKey: 'qPickPinyin', prompt: w => w.h, renderOpt: w => w.py },
+    { id: 'hz', qKey: 'qPickHanzi', prompt: w => w.py, renderOpt: w => w.h },
+    { id: 'en', qKey: 'qPickEn', prompt: w => w.h, renderOpt: w => w.en.slice(0, 60) }
+  ];
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  // pick up to 3 distractors, preferring the same character count as the answer
+  // (prevents "count the syllables" guessing on pinyin questions)
+  function buildDistractors(list, answer) {
+    const used = new Set([answer.h]);
+    const sameLen = [];
+    const otherLen = [];
+    for (const w of list) {
+      if (used.has(w.h)) continue;
+      (w.h.length === answer.h.length ? sameLen : otherLen).push(w);
+    }
+    const dist = shuffle(sameLen).slice(0, 3);
+    for (const w of shuffle(otherLen)) {
+      if (dist.length >= 3) break;
+      dist.push(w);
+    }
+    return shuffle(dist);
+  }
+  function nextQuestion() {
+    const list = WORDS();
+    if (!list.length) return;
+    const kind = QUIZ_KINDS[rand(QUIZ_KINDS.length)];
+    const answer = list[rand(list.length)];
+    const distractors = buildDistractors(list, answer);
+    const score = (quiz && quiz.score) || { correct: 0, total: 0 };
+    quiz = { word: answer, kind, options: shuffle([answer, ...distractors]), answered: false, score };
+    renderQuiz();
+  }
+  function renderQuiz() {
+    const { word, kind, options } = quiz;
+    el.quizPrompt.innerHTML = kind.id === 'hz'
+      ? `<div class="mid">${word.py}</div>`
+      : `<div class="big">${word.h}</div>`;
+    el.quizQuestion.textContent = t(kind.qKey);
+    el.quizOptions.innerHTML = '';
+    options.forEach((opt, i) => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.textContent = kind.renderOpt(opt);
+      b.addEventListener('click', () => answer(i, b));
+      el.quizOptions.appendChild(b);
+    });
+    el.quizFeedback.textContent = '';
+    updateProgress();
+  }
+  function answer(optIdx, btn) {
+    if (quiz.answered) return;
+    quiz.answered = true;
+    quiz.score.total++;
+    const curOpts = quiz.options;
+    const correct = curOpts[optIdx].h === quiz.word.h;
+    const btns = el.quizOptions.querySelectorAll('.opt');
+    if (correct) { quiz.score.correct++; btn.classList.add('ok'); }
+    else {
+      btn.classList.add('bad');
+      btns.forEach(b => { if (b.textContent === quiz.kind.renderOpt(quiz.word)) b.classList.add('ok'); });
+    }
+    el.quizFeedback.textContent = correct
+      ? t('qCorrect') + ' ' + quiz.word.h + ' · ' + quiz.word.py + ' · ' + quiz.word.en.slice(0, 50)
+      : t('qWrong') + ' ' + quiz.word.h + ' · ' + quiz.word.py;
+    btns.forEach(b => b.disabled = true);
+    updateProgress();
+    speak(quiz.word.h);
+  }
+  el.quizNext.addEventListener('click', nextQuestion);
+  el.quizAgain.addEventListener('click', () => { quiz.score = { correct: 0, total: 0 }; nextQuestion(); });
+
+  // ---- tone learning ----
+  const TONES = [
+    { n: 1, sym: 'ā', name: '1st tone', desc: 'high & flat (55)', curve: 'M12,5 L88,5',   ex: [['mā', '妈']] },
+    { n: 2, sym: 'á', name: '2nd tone', desc: 'rising (35)',      curve: 'M12,26 L88,5',  ex: [['má', '麻']] },
+    { n: 3, sym: 'ǎ', name: '3rd tone', desc: 'fall-rising (214)', curve: 'M12,26 L45,46 L88,14', ex: [['mǎ', '马']] },
+    { n: 4, sym: 'à', name: '4th tone', desc: 'falling (51)',     curve: 'M12,5 L88,46',  ex: [['mà', '骂']] }
+  ];
+  let toneQuiz = null;
+  function toneCurveSVG(d) {
+    return '<svg class="tone-curve" viewBox="0 0 100 46">' +
+      [5, 15, 25, 35, 45].map(y => '<line x1="2" y1="' + y + '" x2="98" y2="' + y + '" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>').join('') +
+      '<path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+  function renderToneCards() {
+    const box = $('toneCards');
+    box.innerHTML = '';
+    TONES.forEach(tone => {
+      const card = document.createElement('div');
+      card.className = 'tone-card';
+      // examples for this tone from every group (妈/八/搭/哥 ...)
+      const exs = TONE_GROUPS.map(g => TONE_EX[g.chars[tone.n - 1]]).filter(Boolean);
+      card.innerHTML =
+        '<div class="tone-sym">' + tone.sym + '</div>' +
+        '<div class="tone-name">' + tone.name + '</div>' +
+        '<div class="tone-desc">' + tone.desc + '</div>' +
+        toneCurveSVG(tone.curve) +
+        '<div class="tone-examples">' + exs.map(e => '<span style="cursor:pointer" title="' + t('placeReplay') + '">' + e.h + '<small>' + e.py + '</small></span>').join(' ') + '</div>';
+      card.querySelectorAll('.tone-examples span').forEach((sp, i) => {
+        sp.addEventListener('click', ev => { ev.stopPropagation(); playToneAudio(exs[i]); });
+      });
+      card.addEventListener('click', () => { playToneAudio(exs[0]); });
+      box.appendChild(card);
+    });
+  }
+  function nextToneQuestion() {
+    const target = TONE_EXAMPLES[rand(TONE_EXAMPLES.length)];
+    toneQuiz = { word: target, answered: false, score: (toneQuiz && toneQuiz.score) || { correct: 0, total: 0 } };
+    const t = $('toneTarget');
+    t.innerHTML = ''; // hide answer during listen phase
+    $('toneFeedback').textContent = '';
+    $('toneScore').textContent = toneQuiz.score.correct + '/' + toneQuiz.score.total;
+    // build tone buttons 1..4
+    const row = $('toneQuizRow');
+    row.innerHTML = '';
+    for (let i = 1; i <= 4; i++) {
+      const b = document.createElement('button');
+      b.textContent = i + ' ' + TONES[i - 1].sym;
+      b.dataset.tone = i;
+      b.addEventListener('click', () => toneAnswer(i, b));
+      row.appendChild(b);
+    }
+    // play sound after a tick
+    setTimeout(() => playToneAudio(target), 150);
+  }
+  function toneAnswer(tone, btn) {
+    if (!toneQuiz || toneQuiz.answered) return;
+    toneQuiz.answered = true;
+    toneQuiz.score.total++;
+    const correct = tone === toneQuiz.word.tone;
+    if (correct) toneQuiz.score.correct++;
+    const btns = $('toneQuizRow').querySelectorAll('button');
+    btns.forEach(b => {
+      b.disabled = true;
+      if (parseInt(b.dataset.tone, 10) === toneQuiz.word.tone) b.classList.add('ok');
+    });
+    if (!correct) btn.classList.add('bad');
+    const targetEl = $('toneTarget');
+    targetEl.innerHTML = '<span>' + toneQuiz.word.h + '</span><span class="py">' + toneQuiz.word.py + '</span>';
+    $('toneFeedback').textContent = correct
+      ? t('toneCorrect') + ' ' + toneQuiz.word.h + ' · ' + toneQuiz.word.py
+      : t('toneWrong') + ' ' + toneQuiz.word.tone + t('toneWan') + ' · ' + toneQuiz.word.py;
+    $('toneScore').textContent = toneQuiz.score.correct + '/' + toneQuiz.score.total;
+    playToneAudio(toneQuiz.word);
+  }
+  el.toneReplay = $('toneReplay');
+  el.toneNext = $('toneNext');
+  el.toneReplay.addEventListener('click', () => { if (toneQuiz) playToneAudio(toneQuiz.word); });
+  el.toneNext.addEventListener('click', nextToneQuestion);
+  $('toneCompare').addEventListener('click', speakToneComparison);
+
+  // ---- pitch practice: record & compare (mic -> autocorrelation F0 -> contour) ----
+  // standard five-degree contours (t in [0,1] -> degree 1..5)
+  const TONE_STD = {
+    1: [[0, 5], [1, 5]],
+    2: [[0, 3], [1, 5]],
+    3: [[0, 2], [0.45, 1], [1, 4]],
+    4: [[0, 5], [1, 1]]
+  };
+  const rec = { target: 1, starting: false, running: false, stream: null, actx: null, analyser: null, raf: 0, data: [] };
+  const REC_MAX_FRAMES = 60 * 15; // auto-stop after 15s of recording
+  function f0ToDegree(f0) {
+    const FMIN = 75, FMAX = 400;
+    const lg = Math.log(f0 / FMIN) / Math.log(FMAX / FMIN);
+    return Math.max(1, Math.min(5, 1 + lg * 4));
+  }
+  // YIN (difference-function) pitch detector with parabolic refinement; -1 when silent
+  // (de Cheveigné & Karshima 2002; first CMND dip < 0.1 avoids octave errors)
+  function detectPitch(buf, sampleRate) {
+    const SIZE = buf.length;
+    const MIN_LAG = Math.floor(sampleRate / 450);
+    const MAX_LAG = Math.floor(sampleRate / 60);
+    let rms = 0;
+    for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
+    if (Math.sqrt(rms / SIZE) < 0.01) return -1;
+    const d = new Float32Array(MAX_LAG + 1);
+    for (let lag = MIN_LAG; lag < MAX_LAG; lag++) {
+      let sum = 0;
+      for (let i = 0; i + lag < SIZE; i++) {
+        const diff = buf[i] - buf[i + lag];
+        sum += diff * diff;
+      }
+      d[lag] = sum / (SIZE - lag);
+    }
+    // cumulative-mean-normalized difference; first dip below threshold wins
+    let cum = 0, bestLag = MIN_LAG, bestCM = Infinity, chosen = MAX_LAG - 1;
+    for (let lag = MIN_LAG; lag < MAX_LAG; lag++) {
+      cum += d[lag];
+      const cm = d[lag] * (lag - MIN_LAG + 1) / cum;
+      if (cm < bestCM) { bestCM = cm; bestLag = lag; }
+      if (lag > MIN_LAG && cm < 0.1) { chosen = lag; break; }
+    }
+    if (bestCM > 0.3) chosen = bestLag; // no strong periodicity -> deepest dip
+    // parabolic interpolation around the chosen dip for sub-sample accuracy
+    const lo = Math.max(MIN_LAG, chosen - 1), hi = Math.min(MAX_LAG - 1, chosen + 1);
+    const denom = d[lo] - 2 * d[chosen] + d[hi];
+    const fine = denom !== 0 ? chosen + (d[lo] - d[hi]) / (2 * denom) : chosen;
+    return sampleRate / fine;
+  }
+  function buildRecTargets() {
+    const box = $('recTargets');
+    if (!box) return;
+    box.innerHTML = '';
+    for (let i = 1; i <= 4; i++) {
+      const b = document.createElement('button');
+      b.textContent = i + ' ' + TONES[i - 1].sym;
+      b.dataset.tone = i;
+      b.classList.toggle('sel', rec.target === i);
+      b.addEventListener('click', () => {
+        rec.target = i;
+        buildRecTargets();
+        renderRecDemo();
+        drawPitch();
+      });
+      box.appendChild(b);
+    }
+  }
+  function renderRecDemo() {
+    const d = $('recDemo');
+    if (!d) return;
+    const g = TONE_GROUPS[0];
+    const ch = g.chars[rec.target - 1];
+    d.innerHTML = '<span>' + ch + '</span><span class="py">' + g.pys[rec.target - 1] + ' 🔊</span>';
+    d.onclick = () => playToneAudio(TONE_EX[ch]);
+    d.title = t('recDemoHint');
+  }
+  function degreeToY(d, H, PAD) { return H - PAD - ((d - 1) / 4) * (H - 2 * PAD); }
+  function drawPitch() {
+    const cv = $('pitchCanvas');
+    if (!cv || typeof cv.getContext !== 'function') return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const W = cv.width, H = cv.height, PAD = 12;
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = '11px sans-serif';
+    ctx.textBaseline = 'middle';
+    for (let d = 1; d <= 5; d++) {
+      const y = degreeToY(d, H, PAD);
+      ctx.strokeStyle = (d === 1 || d === 5) ? 'rgba(140,140,140,.6)' : 'rgba(140,140,140,.25)';
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      ctx.fillStyle = 'rgba(130,130,130,.85)';
+      ctx.fillText(String(d), 3, y - 1);
+    }
+    // standard contour (dashed grey-blue)
+    const std = TONE_STD[rec.target] || TONE_STD[1];
+    ctx.strokeStyle = 'rgba(120,140,150,.75)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    std.forEach((pt, i) => {
+      const x = PAD + pt[0] * (W - 2 * PAD);
+      const y = degreeToY(pt[1], H, PAD);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // user contour (solid rose), scrolling over the last REC_MAX_FRAMES frames
+    if (rec.data.length > 1) {
+      const span = Math.min(rec.data.length, REC_MAX_FRAMES);
+      const xOf = i => PAD + (i / REC_MAX_FRAMES) * (W - 2 * PAD);
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      let penDown = false;
+      for (let i = rec.data.length - span; i < rec.data.length; i++) {
+        const d = rec.data[i];
+        if (d < 1 || d > 5) { penDown = false; continue; }
+        const y = degreeToY(d, H, PAD);
+        if (!penDown) { ctx.moveTo(xOf(i), y); penDown = true; }
+        else ctx.lineTo(xOf(i), y);
+      }
+      ctx.stroke();
+    }
+  }
+  function showRecMsg(msg) {
+    const s = $('recStatus');
+    if (s) s.textContent = msg;
+  }
+  function recLoop() {
+    if (!rec.running) return;
+    const N = rec.analyser.fftSize;
+    const buf = new Float32Array(N);
+    rec.analyser.getFloatTimeDomainData(buf);
+    const f0 = detectPitch(buf, rec.actx.sampleRate);
+    rec.data.push(f0 > 0 ? f0ToDegree(f0) : -1);
+    drawPitch();
+    if (rec.data.length >= REC_MAX_FRAMES) { recStop(); return; }
+    rec.raf = requestAnimationFrame(recLoop);
+  }
+  async function recStart() {
+    if (rec.running || rec.starting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showRecMsg(t('recUnsupported')); return; }
+    if (window.isSecureContext === false) { showRecMsg(t('recInsecure')); return; }
+    rec.starting = true;
+    try {
+      rec.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      rec.starting = false;
+      showRecMsg(t('recDenied'));
+      return;
+    }
+    rec.starting = false;
+    rec.actx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = rec.actx.createMediaStreamSource(rec.stream);
+    rec.analyser = rec.actx.createAnalyser();
+    rec.analyser.fftSize = 2048;
+    rec.analyser.smoothingTimeConstant = 0;
+    src.connect(rec.analyser);
+    rec.data = [];
+    rec.running = true;
+    $('recStart').disabled = true;
+    $('recStop').disabled = false;
+    $('recResult').textContent = '';
+    showRecMsg('');
+    recLoop();
+  }
+  function recStop() {
+    if (!rec.running) return;
+    rec.running = false;
+    cancelAnimationFrame(rec.raf);
+    if (rec.stream) { rec.stream.getTracks().forEach(t => t.stop()); rec.stream = null; }
+    if (rec.actx) { rec.actx.close().catch(() => {}); rec.actx = null; }
+    $('recStart').disabled = false;
+    $('recStop').disabled = true;
+    showRecMsg('');
+    const r = evaluatePitch(rec.data, rec.target);
+    const box = $('recResult');
+    if (box) {
+      box.textContent = r.score > 0 ? t('recScore').replace('{s}', r.score) + r.label : r.label;
+      box.style.color = r.score >= 70 ? 'var(--ok)' : (r.score >= 50 ? 'var(--accent)' : 'var(--bad)');
+    }
+  }
+  function recClear() {
+    if (rec.running) {
+      rec.running = false;
+      cancelAnimationFrame(rec.raf);
+      if (rec.stream) { rec.stream.getTracks().forEach(t => t.stop()); rec.stream = null; }
+      if (rec.actx) { rec.actx.close().catch(() => {}); rec.actx = null; }
+      $('recStart').disabled = false;
+      $('recStop').disabled = true;
+    }
+    rec.data = [];
+    const box = $('recResult');
+    if (box) box.textContent = '';
+    showRecMsg('');
+    drawPitch();
+  }
+  function evaluatePitch(data, target) {
+    const valid = data.filter(d => d >= 1 && d <= 5);
+    if (valid.length < 8) return { score: 0, label: t('recNoVoice') };
+    const n = valid.length;
+    const k = Math.max(2, Math.floor(n * 0.15));
+    const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+    const start = avg(valid.slice(0, k));
+    const end = avg(valid.slice(n - k));
+    const std = TONE_STD[target];
+    const s0 = std[0][1], s1 = std[std.length - 1][1];
+    let score = Math.round(100 - Math.abs(start - s0) * 14 - Math.abs(end - s1) * 14);
+    if (target === 3) {
+      // tone 3 must dip below the starting degree somewhere in the middle
+      const mid = valid.slice(Math.floor(n * 0.3), Math.floor(n * 0.7));
+      const mMin = mid.reduce((a, b) => Math.min(a, b), Infinity);
+      if (!(mMin < start - 0.4)) score -= 20;
+    } else {
+      const dirUser = Math.sign(end - start);
+      const dirStd = Math.sign(s1 - s0);
+      if (dirUser !== dirStd) score -= 25;
+    }
+    score = Math.max(0, Math.min(100, score));
+    const label = score >= 85 ? t('recGreat') : score >= 70 ? t('recGood') : score >= 50 ? t('recFair') : t('recPoor');
+    return { score, label };
+  }
+  if ($('recStart')) {
+    $('recStart').addEventListener('click', recStart);
+    $('recStop').addEventListener('click', recStop);
+    $('recClear').addEventListener('click', recClear);
+  }
+
+  // ---- pinyin chart ----
+  const PINYIN_INITIALS = [
+    ['b','bo','波'],['p','po','坡'],['m','mo','摸'],['f','fo','佛'],
+    ['d','de','得'],['t','te','特'],['n','ne','呢'],['l','le','了'],
+    ['g','ge','哥'],['k','ke','科'],['h','he','喝'],
+    ['j','ji','鸡'],['q','qi','七'],['x','xi','西'],
+    ['zh','zhi','知'],['ch','chi','吃'],['sh','shi','诗'],['r','ri','日'],
+    ['z','zi','资'],['c','ci','词'],['s','si','思'],
+    ['y','yi','衣'],['w','wu','屋']
+  ];
+  const PINYIN_FINALS = [
+    ['a','ā','啊'],['o','ō','哦'],['e','é','鹅'],['i','yī','衣'],['u','wū','屋'],['ü','yú','鱼'],
+    ['ai','ài','爱'],['ei','ēi','诶'],['ui','wēi','威'],['ao','ào','奥'],['ou','ōu','欧'],
+    ['iu','yōu','优'],['ie','yē','耶'],['üe','yuē','约'],['er','ér','儿'],
+    ['an','ān','安'],['en','ēn','恩'],['in','yīn','因'],['un','wēn','温'],['ün','yūn','晕'],
+    ['ang','áng','昂'],['eng','ēng','鞥'],['ing','yīng','英'],['ong','wēng','翁']
+  ];
+  function renderPinyinChart() {
+    const render = (boxId, list, title) => {
+      const box = $(boxId);
+      box.innerHTML = '<h3>' + title + '</h3><div class="pinyin-grid">' +
+        list.map(item => {
+          const sym = item[0], pron = item[1], ch = item[2];
+          return '<button class="pinyin-btn" data-sym="' + sym + '" data-pron="' + pron + '" data-ch="' + ch + '">' +
+            '<div class="py">' + sym + '</div><div class="ch">' + ch + ' ' + pron + '</div></button>';
+        }).join('') + '</div>';
+    };
+    render('pinyinInitials', PINYIN_INITIALS, t('initials') + ' (23)');
+    render('pinyinFinals', PINYIN_FINALS, t('finals') + ' (24)');
+    document.querySelectorAll('.pinyin-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ch = btn.dataset.ch, pron = btn.dataset.pron, sym = btn.dataset.sym;
+        $('pinyinPlay').textContent = sym + ' → ' + ch + ' (' + pron + ')';
+        speak(ch);
+      });
+    });
+  }
+
+  // ---- placement test ----
+  let place = { phase: 'intro', level: 1, qInLevel: 0, correctInLevel: 0, passedLevel: 0, qTotal: 0, answered: false, current: null, toneScore: 0, toneTotal: 0, pyCorrect: 0, pyTotal: 0 };
+  const PLACE_KINDS = [QUIZ_KINDS[0], QUIZ_KINDS[2]]; // pinyin + english questions
+  function placeShowPhase() {
+    $('placeIntro').style.display = place.phase === 'intro' ? '' : 'none';
+    $('placeTest').style.display = (place.phase === 'tone' || place.phase === 'vocab') ? '' : 'none';
+    $('placeResult').style.display = place.phase === 'result' ? '' : 'none';
+  }
+  function placeStart() {
+    place = { phase: 'tone', level: 1, qInLevel: 0, correctInLevel: 0, passedLevel: 0, qTotal: 0, answered: false, current: null, toneScore: 0, toneTotal: 0, pyCorrect: 0, pyTotal: 0 };
+    placeShowPhase();
+    placeNextQuestion();
+  }
+  function placeNextQuestion() {
+    document.querySelectorAll('[data-role="place-cmp"]').forEach(n => n.remove());
+    place.answered = false;
+    $('placeNext').style.display = 'none';
+    $('placeFeedback').textContent = '';
+    const prompt = $('placePrompt');
+    const box = $('placeOptions');
+    box.innerHTML = '';
+    if (place.phase === 'tone') {
+      // phase 1: tone recognition (listen and pick 1st-4th tone)
+      const target = TONE_EXAMPLES[rand(TONE_EXAMPLES.length)];
+      place.current = { kind: 'tone', word: target, options: [1, 2, 3, 4] };
+      $('placeProgress').textContent = t('placeTonePhase') + ' · ' + t('placeQ') + ' ' + (place.toneTotal + 1) + '/3';
+      $('placeQuestion').textContent = t('placeToneQ');
+      prompt.innerHTML = '<div class="tone-quiz-target" style="cursor:pointer" title="' + t('placeReplay') + '">🔊</div>';
+      for (let i = 1; i <= 4; i++) {
+        const b = document.createElement('button');
+        b.className = 'opt';
+        b.dataset.tone = i;
+        b.textContent = i + ' ' + TONES[i - 1].sym;
+        b.addEventListener('click', () => placeAnswer(i - 1, b));
+        box.appendChild(b);
+      }
+      // compare-the-four-tones helper (ma1-ma4 in sequence)
+      const cmpRow = document.createElement('div');
+      cmpRow.dataset.role = 'place-cmp';
+      cmpRow.style.textAlign = 'center'; cmpRow.style.marginTop = '12px';
+      const cmpBtn = document.createElement('button');
+      cmpBtn.className = 'ghost';
+      cmpBtn.textContent = t('compareTones');
+      cmpBtn.addEventListener('click', speakToneComparison);
+      cmpRow.appendChild(cmpBtn);
+      box.parentNode.insertBefore(cmpRow, box.nextSibling);
+      setTimeout(() => playToneAudio(target), 200);
+      updateProgress();
+      return;
+    }
+    // phase 2: adaptive vocabulary leveling
+    const list = LEVELS[place.level];
+    if (!list || !list.length) { placeFinish(); return; }
+    const kind = PLACE_KINDS[rand(PLACE_KINDS.length)];
+    const answer = list[rand(list.length)];
+    const distractors = buildDistractors(list, answer);
+    place.current = { word: answer, kind, options: shuffle([answer, ...distractors]) };
+    $('placeProgress').textContent = t('placeTesting') + ' HSK ' + place.level + ' · ' + t('placeQ') + ' ' + (place.qInLevel + 1) + '/3';
+    prompt.innerHTML = `<div class="tone-quiz-target">${kind.id === 'hz' ? answer.py : answer.h}</div>`;
+    $('placeQuestion').textContent = t(kind.qKey);
+    place.current.options.forEach((opt, i) => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.textContent = place.current.kind.renderOpt(opt);
+      b.addEventListener('click', () => placeAnswer(i, b));
+      box.appendChild(b);
+    });
+    updateProgress();
+  }
+  function placeAnswer(optIdx, btn) {
+    if (place.answered) return;
+    place.answered = true;
+    place.qTotal++;
+    let correct;
+    if (place.current.kind === 'tone') {
+      place.toneTotal++;
+      correct = (optIdx + 1) === place.current.word.tone;
+      if (correct) place.toneScore++;
+    } else {
+      correct = place.current.options[optIdx].h === place.current.word.h;
+      if (correct) place.correctInLevel++;
+      if (place.current.kind.id === 'py') { place.pyTotal++; if (correct) place.pyCorrect++; }
+    }
+    const btns = $('placeOptions').querySelectorAll('.opt');
+    if (correct) btn.classList.add('ok');
+    else {
+      btn.classList.add('bad');
+      btns.forEach(b => {
+        const isAnswer = place.current.kind === 'tone'
+          ? parseInt(b.dataset.tone, 10) === place.current.word.tone
+          : b.textContent === place.current.kind.renderOpt(place.current.word);
+        if (isAnswer) b.classList.add('ok');
+      });
+    }
+    btns.forEach(b => b.disabled = true);
+    $('placeFeedback').textContent = correct
+      ? t('qCorrect') + ' ' + place.current.word.h + ' · ' + place.current.word.py
+      : t('qWrong') + ' ' + place.current.word.h + ' · ' + place.current.word.py;
+    if (place.current.kind === 'tone') {
+      $('placePrompt').innerHTML = '<div class="tone-quiz-target" style="cursor:pointer" title="' + t('placeReplay') + '">' + place.current.word.h + '<span class="py">' + place.current.word.py + '</span></div>';
+    }
+    $('placeNext').style.display = '';
+    if (place.current.kind === 'tone') playToneAudio(place.current.word); else speak(place.current.word.h);
+    updateProgress();
+  }
+  function placeNext() {
+    if (place.phase === 'tone') {
+      if (place.toneTotal >= 3) { place.phase = 'vocab'; place.qInLevel = 0; place.correctInLevel = 0; }
+      placeNextQuestion();
+      return;
+    }
+    place.qInLevel++;
+    if (place.qInLevel >= 3) {
+      if (place.correctInLevel >= 2) {
+        place.passedLevel = place.level;
+        if (place.level < 6) { place.level++; place.qInLevel = 0; place.correctInLevel = 0; placeNextQuestion(); return; }
+      }
+      placeFinish();
+    } else {
+      placeNextQuestion();
+    }
+  }
+  function placeFinish() {
+    const rec = place.passedLevel || 1;
+    place.phase = 'result';
+    placeShowPhase();
+    $('placeResultLevel').textContent = 'HSK ' + rec;
+    const sugg = [];
+    if (place.toneScore <= 1) sugg.push(t('suggTone'));
+    if (place.pyTotal >= 2 && place.pyCorrect / place.pyTotal < 0.5) sugg.push(t('suggPinyin'));
+    $('placeSuggest').textContent = sugg.length
+      ? t('placeSuggest') + ' ' + sugg.join(' · ')
+      : t('placeSuggestNone');
+    $('placeResultDesc').textContent = t('placeResultDesc') + ' ' + rec;
+    $('placeEnter').textContent = t('placeEnter') + ' HSK ' + rec;
+    try { localStorage.setItem('hanzi-level', rec); } catch (e) {}
+    updateProgress();
+  }
+  $('placeStart').addEventListener('click', placeStart);
+  $('placeSkip').addEventListener('click', () => {
+    try { if (!localStorage.getItem('hanzi-level')) localStorage.setItem('hanzi-level', '1'); } catch (e) {}
+    switchMode('study');
+  });
+  $('placeNext').addEventListener('click', placeNext);
+  $('placeEnter').addEventListener('click', () => {
+    curLevel = place.passedLevel || 1;
+    idx = 0; flipped = false;
+    rebuildLevelSelect();
+    switchMode('study');
+    renderStudy(false);
+  });
+  $('placeRetry').addEventListener('click', placeStart);
+  // tap the speaker (or revealed answer) to replay the sound during the tone test
+  $('placePrompt').addEventListener('click', () => {
+    if (place.phase === 'tone' && place.current && place.current.kind === 'tone') playToneAudio(place.current.word);
+  });
+
+  // ---- spaced repetition (SRS) ----
+  const SRS_INTERVALS = [10 * 60 * 1000, 8 * 3600 * 1000, 86400000, 3 * 86400000, 7 * 86400000, 15 * 86400000, 30 * 86400000];
+  let srs = {};
+  try { srs = JSON.parse(localStorage.getItem('hanzi-srs') || '{}'); } catch (e) {}
+  function saveSRS() { try { localStorage.setItem('hanzi-srs', JSON.stringify(srs)); } catch (e) {} }
+  function srsRate(w, grade) { // grade: 0=dont know, 1=so-so, 2=know
+    const cur = srs[w.h] || { lv: 0, due: 0, wrong: 0 };
+    if (grade === 2) { cur.lv = Math.min(cur.lv + 1, 6); cur.due = Date.now() + SRS_INTERVALS[cur.lv]; }
+    else if (grade === 1) { cur.lv = Math.max(cur.lv, 1); cur.due = Date.now() + SRS_INTERVALS[2]; }
+    else { cur.lv = 0; cur.due = Date.now() + SRS_INTERVALS[0]; cur.wrong++; }
+    srs[w.h] = cur;
+    saveSRS();
+  }
+  function srsDueQueue() {
+    const now = Date.now();
+    const q = [];
+    const seen = new Set();
+    for (const i of [1, 2, 3, 4, 5, 6]) {
+      for (const w of LEVELS[i]) {
+        const s = srs[w.h];
+        if (s && s.due <= now && !seen.has(w.h)) { seen.add(w.h); q.push({ w, lv: i }); }
+      }
+    }
+    return shuffle(q);
+  }
+  function srsWrongQueue() {
+    const q = [];
+    const seen = new Set();
+    for (const i of [1, 2, 3, 4, 5, 6]) {
+      for (const w of LEVELS[i]) {
+        const s = srs[w.h];
+        if (s && s.wrong >= 2 && !seen.has(w.h)) { seen.add(w.h); q.push({ w, lv: i }); }
+      }
+    }
+    return shuffle(q);
+  }
+  let review = { queue: [], idx: 0 };
+  function reviewShow(phase) {
+    $('reviewIntro').style.display = phase === 'intro' ? '' : 'none';
+    $('reviewCard').style.display = phase === 'card' ? '' : 'none';
+    $('reviewDone').style.display = phase === 'done' ? '' : 'none';
+  }
+  function reviewInit() {
+    review.queue = srsDueQueue();
+    review.idx = 0;
+    reviewShow('intro');
+    const wrongQ = srsWrongQueue();
+    $('reviewWrongCount').textContent = wrongQ.length ? t('reviewWrongCount').replace('{n}', wrongQ.length) : '';
+    $('reviewWrongBtn').style.display = wrongQ.length ? '' : 'none';
+    if (review.queue.length === 0) {
+      $('reviewDueCount').textContent = t('reviewNone');
+      $('reviewStart').style.display = 'none';
+    } else {
+      $('reviewDueCount').textContent = t('reviewDue').replace('{n}', review.queue.length);
+      $('reviewStart').style.display = '';
+    }
+    updateProgress();
+  }
+  function reviewNext() {
+    if (review.idx >= review.queue.length) {
+      reviewShow('done');
+      const stillDue = srsDueQueue().length;
+      $('reviewDoneStats').textContent = stillDue > 0 ? t('reviewLeft').replace('{n}', stillDue) : t('reviewAllDone');
+      updateProgress();
+      return;
+    }
+    const item = review.queue[review.idx];
+    reviewShow('card');
+    $('reviewProgress').textContent = (review.idx + 1) + ' / ' + review.queue.length;
+    $('reviewWord').textContent = item.w.h + '  ' + item.w.py;
+    $('reviewInfo').textContent = 'HSK ' + item.lv + ' · ' + posLabel(item.w.pos);
+    $('reviewEn').textContent = item.w.en;
+    speak(item.w.h);
+    updateProgress();
+  }
+  function reviewRate(grade) {
+    if (review.idx >= review.queue.length) return;
+    srsRate(review.queue[review.idx].w, grade);
+    recordReview();
+    review.idx++;
+    reviewNext();
+  }
+  $('reviewStart').addEventListener('click', reviewNext);
+  $('reviewWrongBtn').addEventListener('click', () => { review.queue = srsWrongQueue(); review.idx = 0; reviewNext(); });
+  $('reviewKnow').addEventListener('click', () => reviewRate(2));
+  $('reviewSoSo').addEventListener('click', () => reviewRate(1));
+  $('reviewDont').addEventListener('click', () => reviewRate(0));
+  $('reviewAgain').addEventListener('click', reviewInit);
+  // study-mode rating buttons
+  $('srsKnow').addEventListener('click', () => { const w = WORDS()[idx]; if (w) { srsRate(w, 2); recordStudy(); studyNext(); } });
+  $('srsSoSo').addEventListener('click', () => { const w = WORDS()[idx]; if (w) { srsRate(w, 1); recordStudy(); studyNext(); } });
+  $('srsDont').addEventListener('click', () => { const w = WORDS()[idx]; if (w) { srsRate(w, 0); recordStudy(); studyNext(); } });
+
+  // ---- learning stats (streak / daily counts / heatmap) ----
+  let stats = {};
+  try { stats = JSON.parse(localStorage.getItem('hanzi-stats') || '{}'); } catch (e) {}
+  function saveStats() { try { localStorage.setItem('hanzi-stats', JSON.stringify(stats)); } catch (e) {} }
+  function statsDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function touchStats() {
+    const today = statsDate(new Date());
+    const yest = statsDate(new Date(Date.now() - 86400000));
+    if (!stats.lastDate || stats.lastDate !== today) {
+      stats.streak = stats.lastDate === yest ? (stats.streak || 0) + 1 : 1;
+      stats.lastDate = today;
+      stats.studied = 0;
+      stats.reviewed = 0;
+      stats.days = stats.days || {};
+    }
+  }
+  function recordStudy() {
+    touchStats();
+    const today = statsDate(new Date());
+    stats.studied = (stats.studied || 0) + 1;
+    stats.total = (stats.total || 0) + 1;
+    stats.days[today] = (stats.days[today] || 0) + 1;
+    saveStats();
+  }
+  function recordReview() {
+    touchStats();
+    stats.reviewed = (stats.reviewed || 0) + 1;
+    saveStats();
+  }
+  function renderStats() {
+    touchStats();
+    $('statStreak').textContent = stats.streak || 0;
+    $('statTotal').textContent = stats.total || 0;
+    $('statStudied').textContent = stats.studied || 0;
+    $('statReviewed').textContent = stats.reviewed || 0;
+    const box = $('statsHeatmap');
+    box.innerHTML = '';
+    for (let i = 27; i >= 0; i--) {
+      const key = statsDate(new Date(Date.now() - i * 86400000));
+      const n = (stats.days && stats.days[key]) || 0;
+      const cell = document.createElement('div');
+      cell.title = key + ': ' + n;
+      cell.style.width = '16px'; cell.style.height = '16px'; cell.style.borderRadius = '4px';
+      cell.style.background = n === 0
+        ? 'color-mix(in srgb, var(--accent) 8%, transparent)'
+        : 'color-mix(in srgb, var(--accent) ' + Math.min(30 + n * 10, 100) + '%, transparent)';
+      box.appendChild(cell);
+    }
+  }
+
+  // ---- idioms ----
+  const IDIOMS = window.IDIOMS || [];
+  let idiomIdx = 0;
+  function idiomPick() {
+    if (!IDIOMS.length) return;
+    let n; do { n = Math.floor(Math.random() * IDIOMS.length); } while (n === idiomIdx && IDIOMS.length > 1);
+    idiomIdx = n;
+    const s = IDIOMS[idiomIdx];
+    $('idiomCount').textContent = '成语 · ' + (idiomIdx + 1) + ' / ' + IDIOMS.length;
+    $('idiomWord').textContent = s.w;
+    $('idiomPy').textContent = s.py;
+    $('idiomExp').textContent = s.exp;
+    speak(s.w);
+  }
+  $('idiomSpeak').addEventListener('click', () => { if (IDIOMS[idiomIdx]) speak(IDIOMS[idiomIdx].w); });
+  $('idiomNext').addEventListener('click', idiomPick);
+
+  // ---- sentence building (word scramble) ----
+  const SENTENCES = window.SENTENCES || {};
+  let sent = { list: [], idx: 0, answer: [], checked: false, current: null };
+  function sentPick() {
+    const list = (SENTENCES[curLevel] || []).slice();
+    if (!list.length) return;
+    sent.list = shuffle(list);
+    sent.idx = 0;
+    sentNext();
+  }
+  function sentNext() {
+    if (sent.idx >= sent.list.length) { sentPick(); return; }
+    const s = sent.list[sent.idx++];
+    sent.answer = [];
+    sent.checked = false;
+    sent.current = s;
+    renderSent();
+  }
+  function renderSent() {
+    const s = sent.current;
+    if (!s) return;
+    $('sentProgress').textContent = 'HSK ' + s.lv + ' · ' + sent.idx + ' / ' + sent.list.length;
+    $('sentEn').textContent = s.en;
+    const frags = shuffle(s.words.slice());
+    const box = $('sentWords');
+    box.innerHTML = '';
+    frags.forEach((w, i) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = w;
+      b.dataset.frag = i;
+      b.addEventListener('click', () => sentAdd(i));
+      box.appendChild(b);
+    });
+    renderAnswer();
+    $('sentFeedback').textContent = '';
+    $('sentCorrect').textContent = '';
+    $('sentGrammar').textContent = '';
+    $('sentCheck').disabled = false;
+    updateProgress();
+  }
+  function renderAnswer() {
+    const box = $('sentAnswer');
+    box.innerHTML = '';
+    sent.answer.forEach((w, i) => {
+      const b = document.createElement('button');
+      b.className = 'chip answer-chip';
+      b.textContent = w;
+      b.addEventListener('click', () => sentRemove(i));
+      box.appendChild(b);
+    });
+  }
+  function sentAdd(fragIdx) {
+    if (sent.checked) return;
+    const btn = $('sentWords').querySelector('.chip[data-frag="' + fragIdx + '"]');
+    if (!btn || btn.classList.contains('used')) return;
+    btn.classList.add('used');
+    sent.answer.push(btn.textContent);
+    renderAnswer();
+  }
+  function sentRemove(ansIdx) {
+    if (sent.checked) return;
+    const w = sent.answer[ansIdx];
+    sent.answer.splice(ansIdx, 1);
+    const btns = $('sentWords').querySelectorAll('.chip.used');
+    for (const b of btns) { if (b.textContent === w) { b.classList.remove('used'); break; } }
+    renderAnswer();
+  }
+  function sentCheck() {
+    const s = sent.current;
+    if (!s || sent.checked) return;
+    sent.checked = true;
+    const ok = sent.answer.length === s.words.length && sent.answer.every((w, i) => w === s.words[i]);
+    $('sentFeedback').textContent = ok ? t('sentOK') : t('sentBad');
+    $('sentCorrect').textContent = s.zh + '  ' + s.py;
+    $('sentGrammar').textContent = (s.gp && s.gp.length)
+      ? t('sentGrammar') + ': ' + s.gp.join(' · ')
+      : '';
+    const ansBtns = $('sentAnswer').querySelectorAll('.chip');
+    ansBtns.forEach((b, i) => {
+      const right = i < s.words.length && b.textContent === s.words[i];
+      b.classList.add(right ? 'ok' : 'bad');
+    });
+    $('sentCheck').disabled = true;
+    speak(s.zh);
+  }
+  function sentReset() {
+    if (sent.checked) { sent.answer = []; sent.checked = false; renderSent(); return; }
+    sent.answer = [];
+    $('sentWords').querySelectorAll('.chip').forEach(b => b.classList.remove('used'));
+    renderAnswer();
+  }
+  $('sentCheck').addEventListener('click', sentCheck);
+  $('sentReset').addEventListener('click', sentReset);
+  $('sentNext').addEventListener('click', sentNext);
+
+  // ---- mode switching ----
+  function switchMode(m) {
+    mode = m;
+    el.tabs.forEach(t => t.classList.toggle('active', t.dataset.mode === m));
+    Object.keys(el.panels).forEach(k => el.panels[k].classList.toggle('active', k === m));
+    el.studyControls.style.display = m === 'study' ? 'flex' : 'none';
+    if (m === 'write') initWriter();
+    if (m === 'quiz') {
+      quiz = { score: { correct: 0, total: 0 } };
+      nextQuestion();
+    }
+    if (m === 'tone') {
+      renderToneCards();
+      if (!toneQuiz) nextToneQuestion();
+      buildRecTargets();
+      renderRecDemo();
+      drawPitch();
+    }
+    if (m === 'pinyin') renderPinyinChart();
+    if (m === 'placement') placeShowPhase();
+    if (m === 'review') reviewInit();
+    if (m === 'sentence') sentPick();
+    if (m === 'stats') renderStats();
+    if (m === 'idiom') idiomPick();
+    updateProgress();
+  }
+  el.tabs.forEach(t => t.addEventListener('click', () => switchMode(t.dataset.mode)));
+
+  // ---- keyboard ----
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON' && e.key === ' ') return;
+    if (mode === 'study') {
+      if (e.key === 'ArrowRight') studyNext();
+      else if (e.key === 'ArrowLeft') studyPrev();
+      else if (e.key === ' ') { e.preventDefault(); flip(); }
+      else if (e.key.toLowerCase() === 's') speak(WORDS()[idx] && WORDS()[idx].h);
+    } else if (mode === 'write') {
+      if (e.key === 'ArrowRight') { studyNext(); initWriter(); }
+    }
+  });
+
+  // ---- language switching ----
+  function applyLang() {
+    document.querySelectorAll('[data-i18n]').forEach(elx => {
+      const key = elx.dataset.i18n;
+      if (I18N[lang] && I18N[lang][key]) elx.textContent = I18N[lang][key];
+    });
+    el.langBtn.textContent = lang === 'zh' ? 'EN' : '中';
+    el.langBtn.title = lang === 'zh' ? 'Switch to English' : '切换到中文';
+    rebuildLevelSelect();
+    renderStudy(false);
+    if (mode === 'quiz' && quiz) renderQuiz();
+    if (mode === 'write') initWriter();
+    if (mode === 'pinyin') renderPinyinChart();
+    if (mode === 'tone') { renderToneCards(); renderRecDemo(); }
+    updateProgress();
+  }
+  el.langBtn.addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    try { localStorage.setItem('hanzi-lang', lang); } catch (e) {}
+    applyLang();
+  });
+
+  // ---- start ----
+  let savedLevel = 1, hasLevelRecord = false;
+  try {
+    const lv = parseInt(localStorage.getItem('hanzi-level'), 10);
+    if (lv >= 1 && lv <= 6) savedLevel = lv;
+    hasLevelRecord = !!localStorage.getItem('hanzi-level');
+  } catch (e) {}
+  curLevel = savedLevel;
+  rebuildLevelSelect();
+  applyLang();
+  if (!hasLevelRecord) switchMode('placement');
+  updateProgress();
+})();
+</script>
+</body>
+</html>
