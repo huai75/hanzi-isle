@@ -48,6 +48,7 @@
   .sr-card.flipped .sr-back { display: block; }
   .sr-zh { font-size: 26px; line-height: 2; display: flex; flex-wrap: wrap; gap: 0 1px; justify-content: center; }
   .sr-word { border: none; background: transparent; font-size: inherit; font-family: inherit; color: var(--ink); cursor: pointer; padding: 0 1px; border-radius: 6px; }
+  .sr-word rt { font-size: 16px; color: var(--accent); font-weight: 600; }
   .sr-word:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
   .sr-punct { color: var(--ink-soft); }
   .sr-py { text-align: center; font-size: 17px; color: var(--accent); margin: 8px 0 4px; }
@@ -58,6 +59,9 @@
     background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-size: 15px; line-height: 1.7;
     box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 99; white-space: pre-line; display: none; text-align: center; }
   .sr-lookup.show { display: block; }
+  .sr-practice { margin-top: 12px; font-size: 13px; padding: 6px 16px; border-radius: 999px; border: none;
+    cursor: pointer; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; transition: all .2s; }
+  .sr-practice:hover { background: var(--accent); color: #fff; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: "Segoe UI", system-ui, sans-serif;
@@ -1449,9 +1453,10 @@
   // ---- sentence building (word scramble) ----
   const SENTENCES = window.SENTENCES || {};
   let sent = { list: [], idx: 0, answer: [], checked: false, current: null };
-  function sentPick() {
+  function sentPick(forceSentence) {
     const list = (SENTENCES[curLevel] || []).slice();
     if (!list.length) return;
+    if (forceSentence) { sent.list = [forceSentence]; sent.idx = 0; sentNext(); return; }
     sent.list = shuffle(list);
     sent.idx = 0;
     sentNext();
@@ -1577,7 +1582,7 @@
     for (let i = 1; i <= 6; i++) (window['HSK' + i] || []).forEach(w => { if (w && w.h && !m[w.h]) m[w.h] = { py: w.py, en: w.en, lv: i }; });
     return m;
   })();
-  const SR_PAGE = 15;
+  const SR_PAGE = 30;
   let srTier = 'short';
   // longest-match tokenize a sentence into word/punct tokens using the HSK lexicon
   function zhTokens(zh) {
@@ -1633,15 +1638,23 @@
     res.items.forEach(s => {
       const card = document.createElement('div');
       card.className = 'sr-card';
-      const front = document.createElement('div');
-      front.className = 'sr-front';
       const zhRow = document.createElement('div');
       zhRow.className = 'sr-zh';
       zhTokens(s.zh).forEach(tok => {
         if (tok.w) {
           const wb = document.createElement('button');
           wb.className = 'sr-word';
-          wb.textContent = tok.t;
+          const info = SR_WORDMAP[tok.w];
+          if (info) {
+            const ruby = document.createElement('ruby');
+            ruby.appendChild(document.createTextNode(tok.t));
+            const rt = document.createElement('rt');
+            rt.textContent = info.py;
+            ruby.appendChild(rt);
+            wb.appendChild(ruby);
+          } else {
+            wb.textContent = tok.t;
+          }
           wb.addEventListener('click', ev => { ev.stopPropagation(); srLookup(tok.w, wb); });
           zhRow.appendChild(wb);
         } else {
@@ -1651,23 +1664,23 @@
           zhRow.appendChild(sp);
         }
       });
-      front.appendChild(zhRow);
-      const back = document.createElement('div');
-      back.className = 'sr-back';
-      const py = document.createElement('div');
-      py.className = 'sr-py';
-      py.textContent = s.py || '';
       const en = document.createElement('div');
       en.className = 'sr-en';
       en.textContent = s.en || '';
-      back.appendChild(py); back.appendChild(en);
-      card.appendChild(front); card.appendChild(back);
       const spk = document.createElement('button');
       spk.className = 'sr-speak'; spk.textContent = '\uD83D\uDD0A';
       spk.title = '\u6717\u8BFB';
       spk.addEventListener('click', ev => { ev.stopPropagation(); speak(s.zh); });
-      card.appendChild(spk);
-      card.addEventListener('click', () => card.classList.toggle('flipped'));
+      const pr = document.createElement('button');
+      pr.className = 'sr-practice';
+      pr.textContent = '\u270D\uFE0F ' + (lang === 'zh' ? '\u7EC4\u53E5\u7EC3\u4E60' : 'Practice');
+      pr.addEventListener('click', ev => {
+        ev.stopPropagation();
+        switchMode('sentence');
+        sentPick(s);
+      });
+      card.appendChild(zhRow); card.appendChild(en);
+      card.appendChild(spk); card.appendChild(pr);
       el.srList.appendChild(card);
     });
   }
