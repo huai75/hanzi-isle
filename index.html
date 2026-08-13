@@ -17,6 +17,24 @@
       --ok: #4fce8d; --ok-soft: #173d2c; --bad: #ff7d6b; --bad-soft: #4a211c;
     }
   }
+  /* ---- themes (accent color schemes) ---- */
+  body.theme-red    { --accent: #b23a2e; --accent-soft: #f9e5e1; }
+  body.theme-forest { --accent: #2f7d4f; --accent-soft: #e3f2e9; }
+  body.theme-violet { --accent: #6d5bd0; --accent-soft: #ece9fa; }
+  body.theme-amber  { --accent: #c26a1d; --accent-soft: #f9eddd; }
+  body.theme-mono   { --accent: #3a3a3a; --accent-soft: #ececec; --bg: #f7f7f5; --card: #fff; --ink: #222; --ink-soft: #666; --shadow: rgba(0,0,0,.1); }
+  @media (prefers-color-scheme: dark) {
+    body.theme-red    { --accent: #e07060; --accent-soft: #40211d; }
+    body.theme-forest { --accent: #63c98d; --accent-soft: #1d3a2a; }
+    body.theme-violet { --accent: #a99ae8; --accent-soft: #2a2445; }
+    body.theme-amber  { --accent: #e09a4a; --accent-soft: #3d2c18; }
+    body.theme-mono   { --accent: #e8e8e8; --accent-soft: #2e2e2e; --bg: #121212; --card: #1c1c1c; --ink: #eee; --ink-soft: #999; --shadow: rgba(0,0,0,.5); }
+  }
+  .theme-row { display: flex; gap: 7px; align-items: center; }
+  .theme-dot { width: 19px; height: 19px; border-radius: 50%; padding: 0; border: 2px solid var(--card);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent); cursor: pointer; transition: transform .15s; }
+  .theme-dot:hover { transform: scale(1.18); }
+  .theme-dot.active { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: "Segoe UI", system-ui, sans-serif;
@@ -199,6 +217,14 @@
     <button class="tab" data-mode="idiom" data-i18n="tabIdiom">成语</button>
   </div>
   <span id="progress"></span>
+  <div class="theme-row" id="themeRow" title="主题 Theme">
+    <button class="theme-dot active" data-theme="" style="background:#0e7c86" title="青绿 Mint"></button>
+    <button class="theme-dot" data-theme="red" style="background:#b23a2e" title="朱砂 Cinnabar"></button>
+    <button class="theme-dot" data-theme="forest" style="background:#2f7d4f" title="墨绿 Forest"></button>
+    <button class="theme-dot" data-theme="violet" style="background:#6d5bd0" title="紫罗兰 Violet"></button>
+    <button class="theme-dot" data-theme="amber" style="background:#c26a1d" title="暖橙 Amber"></button>
+    <button class="theme-dot" data-theme="mono" style="background:#3a3a3a" title="黑白 Mono"></button>
+  </div>
 </header>
 
 <main>
@@ -447,7 +473,7 @@
     quizPrompt: $('quizPrompt'), quizQuestion: $('quizQuestion'), quizOptions: $('quizOptions'),
     quizFeedback: $('quizFeedback'), quizScore: $('quizScore'), quizNext: $('quizNext'), quizAgain: $('quizAgain'),
     placeIntro: $('placeIntro'), placeTest: $('placeTest'), placeResult: $('placeResult'),
-    studyControls: $('studyControls')
+    studyControls: $('studyControls'), themeRow: $('themeRow')
   };
 
   // ---- init level select ----
@@ -1538,6 +1564,22 @@
     try { localStorage.setItem('hanzi-lang', lang); } catch (e) {}
     applyLang();
   });
+
+  // ---- theme switching ----
+  const THEME_CLASSES = ['theme-red', 'theme-forest', 'theme-violet', 'theme-amber', 'theme-mono'];
+  function applyTheme(name) {
+    document.body.classList.remove(...THEME_CLASSES);
+    if (name) document.body.classList.add('theme-' + name);
+    document.querySelectorAll('.theme-dot').forEach(d => d.classList.toggle('active', (d.dataset.theme || '') === (name || '')));
+    try { localStorage.setItem('hanzi-theme', name || ''); } catch (e) {}
+  }
+  el.themeRow.addEventListener('click', e => {
+    const dot = e.target.closest('.theme-dot');
+    if (dot) applyTheme(dot.dataset.theme);
+  });
+  let savedTheme = '';
+  try { savedTheme = localStorage.getItem('hanzi-theme') || ''; } catch (e) {}
+  applyTheme(savedTheme);
 
   // ---- start ----
   let savedLevel = 1, hasLevelRecord = false;
